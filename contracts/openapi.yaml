@@ -1,0 +1,48 @@
+openapi: 3.1.0
+info:
+  title: EchoBox API
+  version: 0.1.0
+  description: EchoBox（灵匣）个人 AI 灵感捕捉、智能归档与知识库问答后端 API 契约。
+paths:
+  /health:
+    get:
+      summary: 服务健康检查
+      operationId: getHealth
+      responses:
+        "200":
+          description: 服务运行正常
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+              examples:
+                ok:
+                  value:
+                    status: ok
+                    service: echobox-backend
+                    version: 0.1.0-dev
+                    timestamp: "2026-12-02T00:00:00Z"
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - service
+        - version
+        - timestamp
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+        service:
+          type: string
+          minLength: 1
+        version:
+          type: string
+          minLength: 1
+        timestamp:
+          type: string
+          format: date-time

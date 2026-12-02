@@ -1,0 +1,25 @@
+# macOS & IDE
+.DS_Store
+.idea/
+*.iml
+
+# Temporary & secrets
+.tmp/
+.env
+.env.*
+
+# SQLite & runtime artifacts
+*.db
+*.db-wal
+*.db-shm
+
+# Go backend
+backend/bin/
+
+# Android / Gradle
+android/local.properties
+android/.gradle/
+android/**/build/
+android/app/release/
+*.jks
+*.keystore

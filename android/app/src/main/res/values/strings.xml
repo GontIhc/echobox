@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">EchoBox 灵匣</string>
+    <string name="home_title">EchoBox 灵匣</string>
+    <string name="home_subtitle">个人 AI 灵感捕捉与知识库状态面板</string>
+    <string name="server_status_card_title">后端服务状态</string>
+    <string name="status_loading">正在连接后端服务…</string>
+    <string name="status_online">服务在线</string>
+    <string name="status_offline">连接异常</string>
+    <string name="label_endpoint">服务地址</string>
+    <string name="label_service">服务标识</string>
+    <string name="label_version">版本</string>
+    <string name="label_timestamp">服务端时间</string>
+    <string name="label_error_detail">错误详情</string>
+    <string name="action_refresh">刷新状态</string>
+    <string name="roadmap_hint">L0 Day 1 最小闭环：已打通 Android Compose 与 Go /health 契约管道。</string>
+</resources>

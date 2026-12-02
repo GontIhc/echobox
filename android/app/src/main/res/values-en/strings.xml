@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">EchoBox</string>
+    <string name="home_title">EchoBox</string>
+    <string name="home_subtitle">Personal AI Inspiration &amp; Knowledge Base Status</string>
+    <string name="server_status_card_title">Backend Service Status</string>
+    <string name="status_loading">Connecting to backend service…</string>
+    <string name="status_online">Service Online</string>
+    <string name="status_offline">Connection Failed</string>
+    <string name="label_endpoint">Endpoint</string>
+    <string name="label_service">Service</string>
+    <string name="label_version">Version</string>
+    <string name="label_timestamp">Server Time</string>
+    <string name="label_error_detail">Error Detail</string>
+    <string name="action_refresh">Refresh Status</string>
+    <string name="roadmap_hint">L0 Day 1 Minimal Loop: Android Compose to Go /health pipeline is wired.</string>
+</resources>
