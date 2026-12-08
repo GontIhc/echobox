@@ -17,8 +17,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
+/**
+ * HealthViewModel 单元测试：使用 StandardTestDispatcher 控制协程调度，
+ * 并通过 FakeHealthDataSource 验证 Loading -> Online / Error 及刷新恢复的状态流转。
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HealthViewModelTest {
+    // 使用虚拟时间调度器替代 Android 主线程 Dispatchers.Main
     private val testDispatcher = StandardTestDispatcher()
 
     @Before

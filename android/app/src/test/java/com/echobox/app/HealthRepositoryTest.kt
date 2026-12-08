@@ -11,6 +11,10 @@ import org.junit.Before
 import org.junit.Test
 import java.io.File
 
+/**
+ * HealthRepository 单元测试：使用 OkHttp MockWebServer 在本地模拟 HTTP 响应，
+ * 无需启动真实 Go 后端即可验证正常解析、HTTP 错误码及畸形 JSON 处理。
+ */
 class HealthRepositoryTest {
     private lateinit var server: MockWebServer
 

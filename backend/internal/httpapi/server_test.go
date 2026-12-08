@@ -15,13 +15,16 @@ import (
 	"github.com/GontIhc/echobox/backend/internal/httpapi"
 )
 
+// TestHealthEndpoint 验证 GET /health 能正确返回 200 状态码、JSON 头及预期字段值。
 func TestHealthEndpoint(t *testing.T) {
+	// 注入固定时间，避免测试受当前系统时钟影响
 	fixedTime := time.Date(2026, 12, 2, 8, 30, 0, 0, time.UTC)
 	handler := httpapi.NewHandler(httpapi.Config{
 		Version: "0.1.0-test",
 		Now:     func() time.Time { return fixedTime },
 	})
 
+	// 使用 httptest 构造内存中的请求与响应记录器，无需真正监听端口
 	req := httptest.NewRequest(http.MethodGet, "/health", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -57,6 +60,7 @@ func TestHealthEndpoint(t *testing.T) {
 	}
 }
 
+// TestHealthMethodNotAllowed 验证非 GET 请求访问 /health 时会返回 405 Method Not Allowed。
 func TestHealthMethodNotAllowed(t *testing.T) {
 	handler := httpapi.NewHandler(httpapi.Config{})
 
@@ -74,6 +78,8 @@ func TestHealthMethodNotAllowed(t *testing.T) {
 	}
 }
 
+// TestContractHealthFixtureGuard 是跨端契约守卫测试：
+// 确保 Go 后端实际输出的 JSON 字段集合，与 contracts/fixtures/health_ok.json 及 openapi.yaml 完全一致，防止前后端字段漂移。
 func TestContractHealthFixtureGuard(t *testing.T) {
 	fixturePath := filepath.Join("..", "..", "..", "contracts", "fixtures", "health_ok.json")
 	fixtureBytes, err := os.ReadFile(fixturePath)
@@ -109,6 +115,7 @@ func TestContractHealthFixtureGuard(t *testing.T) {
 		t.Fatalf("unmarshal response map: %v", err)
 	}
 
+	// 比对排序后的 JSON key 列表，确保没有漏字段或多出未约定字段
 	fixtureKeys := sortedKeys(fixtureMap)
 	responseKeys := sortedKeys(responseMap)
 	if !reflect.DeepEqual(responseKeys, fixtureKeys) {
@@ -116,6 +123,7 @@ func TestContractHealthFixtureGuard(t *testing.T) {
 	}
 }
 
+// sortedKeys 提取 map 的所有键并按字典序排序，便于稳定比对。
 func sortedKeys(m map[string]any) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {

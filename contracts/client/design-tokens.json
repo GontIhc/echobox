@@ -1,0 +1,275 @@
+{
+  "$schema": "https://tr.designtokens.org/format/",
+  "color": {
+    "light": {
+      "$type": "color",
+      "background": {
+        "$value": "#F2F2F7",
+        "$description": "Apple HIG systemGroupedBackground (light)"
+      },
+      "surface": {
+        "$value": "#FFFFFF",
+        "$description": "Apple HIG secondarySystemGroupedBackground card surface (light)"
+      },
+      "surfaceElevated": {
+        "$value": "#F9F9FB",
+        "$description": "Elevated subtle container background (light)"
+      },
+      "labelPrimary": {
+        "$value": "#1C1C1E",
+        "$description": "Primary text and title color (light)"
+      },
+      "labelSecondary": {
+        "$value": "#636366",
+        "$description": "Secondary label and metadata color (light)"
+      },
+      "separator": {
+        "$value": "#C6C6C8",
+        "$description": "Hairline divider and border color (light)"
+      },
+      "accent": {
+        "$value": "#007AFF",
+        "$description": "Apple HIG systemBlue tint accent (light)"
+      },
+      "onAccent": {
+        "$value": "#FFFFFF",
+        "$description": "Foreground on accent fill (light)"
+      },
+      "success": {
+        "$value": "#34C759",
+        "$description": "Apple HIG systemGreen (light)"
+      },
+      "successContainer": {
+        "$value": "#E8F8ED",
+        "$description": "Soft success banner container (light)"
+      },
+      "onSuccessContainer": {
+        "$value": "#1B6E30",
+        "$description": "Foreground inside success container (light)"
+      },
+      "warning": {
+        "$value": "#FF9500",
+        "$description": "Apple HIG systemOrange (light)"
+      },
+      "warningContainer": {
+        "$value": "#FFF4E5",
+        "$description": "Soft warning/loading banner container (light)"
+      },
+      "onWarningContainer": {
+        "$value": "#8A4F00",
+        "$description": "Foreground inside warning container (light)"
+      },
+      "error": {
+        "$value": "#FF3B30",
+        "$description": "Apple HIG systemRed (light)"
+      },
+      "errorContainer": {
+        "$value": "#FFEBEA",
+        "$description": "Soft error banner container (light)"
+      },
+      "onErrorContainer": {
+        "$value": "#A81C14",
+        "$description": "Foreground inside error container (light)"
+      }
+    },
+    "dark": {
+      "$type": "color",
+      "background": {
+        "$value": "#000000",
+        "$description": "Apple HIG systemGroupedBackground (dark)"
+      },
+      "surface": {
+        "$value": "#1C1C1E",
+        "$description": "Apple HIG secondarySystemGroupedBackground card surface (dark)"
+      },
+      "surfaceElevated": {
+        "$value": "#2C2C2E",
+        "$description": "Elevated subtle container background (dark)"
+      },
+      "labelPrimary": {
+        "$value": "#FFFFFF",
+        "$description": "Primary text and title color (dark)"
+      },
+      "labelSecondary": {
+        "$value": "#AEAEB2",
+        "$description": "Secondary label and metadata color (dark)"
+      },
+      "separator": {
+        "$value": "#38383A",
+        "$description": "Hairline divider and border color (dark)"
+      },
+      "accent": {
+        "$value": "#0A84FF",
+        "$description": "Apple HIG systemBlue tint accent (dark)"
+      },
+      "onAccent": {
+        "$value": "#FFFFFF",
+        "$description": "Foreground on accent fill (dark)"
+      },
+      "success": {
+        "$value": "#30D158",
+        "$description": "Apple HIG systemGreen (dark)"
+      },
+      "successContainer": {
+        "$value": "#12351C",
+        "$description": "Soft success banner container (dark)"
+      },
+      "onSuccessContainer": {
+        "$value": "#7EE79A",
+        "$description": "Foreground inside success container (dark)"
+      },
+      "warning": {
+        "$value": "#FF9F0A",
+        "$description": "Apple HIG systemOrange (dark)"
+      },
+      "warningContainer": {
+        "$value": "#3A2608",
+        "$description": "Soft warning/loading banner container (dark)"
+      },
+      "onWarningContainer": {
+        "$value": "#FFC56E",
+        "$description": "Foreground inside warning container (dark)"
+      },
+      "error": {
+        "$value": "#FF453A",
+        "$description": "Apple HIG systemRed (dark)"
+      },
+      "errorContainer": {
+        "$value": "#3B1513",
+        "$description": "Soft error banner container (dark)"
+      },
+      "onErrorContainer": {
+        "$value": "#FF9A94",
+        "$description": "Foreground inside error container (dark)"
+      }
+    }
+  },
+  "spacing": {
+    "$type": "dimension",
+    "xs": {
+      "$value": "4dp",
+      "$description": "4pt base micro spacing"
+    },
+    "sm": {
+      "$value": "8dp",
+      "$description": "8pt compact spacing"
+    },
+    "md": {
+      "$value": "12dp",
+      "$description": "12pt element spacing"
+    },
+    "lg": {
+      "$value": "16dp",
+      "$description": "16pt card and section inset"
+    },
+    "xl": {
+      "$value": "20dp",
+      "$description": "20pt screen horizontal margin"
+    },
+    "xxl": {
+      "$value": "24dp",
+      "$description": "24pt major section spacing"
+    }
+  },
+  "radius": {
+    "$type": "dimension",
+    "sm": {
+      "$value": "8dp",
+      "$description": "Small banner/tag corner radius"
+    },
+    "md": {
+      "$value": "12dp",
+      "$description": "Standard input and button corner radius"
+    },
+    "lg": {
+      "$value": "16dp",
+      "$description": "Grouped card corner radius"
+    },
+    "xl": {
+      "$value": "20dp",
+      "$description": "Sheet and modal corner radius"
+    }
+  },
+  "typography": {
+    "largeTitle": {
+      "fontSize": {
+        "$type": "dimension",
+        "$value": "34sp"
+      },
+      "lineHeight": {
+        "$type": "dimension",
+        "$value": "41sp"
+      }
+    },
+    "title1": {
+      "fontSize": {
+        "$type": "dimension",
+        "$value": "28sp"
+      },
+      "lineHeight": {
+        "$type": "dimension",
+        "$value": "34sp"
+      }
+    },
+    "title2": {
+      "fontSize": {
+        "$type": "dimension",
+        "$value": "22sp"
+      },
+      "lineHeight": {
+        "$type": "dimension",
+        "$value": "28sp"
+      }
+    },
+    "headline": {
+      "fontSize": {
+        "$type": "dimension",
+        "$value": "17sp"
+      },
+      "lineHeight": {
+        "$type": "dimension",
+        "$value": "22sp"
+      }
+    },
+    "body": {
+      "fontSize": {
+        "$type": "dimension",
+        "$value": "17sp"
+      },
+      "lineHeight": {
+        "$type": "dimension",
+        "$value": "22sp"
+      }
+    },
+    "subheadline": {
+      "fontSize": {
+        "$type": "dimension",
+        "$value": "15sp"
+      },
+      "lineHeight": {
+        "$type": "dimension",
+        "$value": "20sp"
+      }
+    },
+    "footnote": {
+      "fontSize": {
+        "$type": "dimension",
+        "$value": "13sp"
+      },
+      "lineHeight": {
+        "$type": "dimension",
+        "$value": "18sp"
+      }
+    },
+    "caption": {
+      "fontSize": {
+        "$type": "dimension",
+        "$value": "12sp"
+      },
+      "lineHeight": {
+        "$type": "dimension",
+        "$value": "16sp"
+      }
+    }
+  }
+}
