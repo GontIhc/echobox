@@ -2,6 +2,10 @@ package com.echobox.app
 
 import com.echobox.app.core.designsystem.EchoBoxTokenSpec
 import com.echobox.app.data.HealthResponse
+import com.echobox.app.feature.notes.data.CreateNoteRequestDto
+import com.echobox.app.feature.notes.data.NoteDto
+import com.echobox.app.feature.notes.data.NotesListResponseDto
+import com.echobox.app.feature.notes.data.toDomain
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -51,6 +55,43 @@ class GuardStandardsTest {
         assertTrue(parsed.service.isNotBlank())
         assertTrue(parsed.version.isNotBlank())
         assertTrue(parsed.timestamp.isNotBlank())
+    }
+
+    /**
+     * 守卫 2b：使用前后端共享的 note_*.json 样本校验 Note 契约 DTO 反序列化与 Domain 映射一致。
+     */
+    @Test
+    fun `shared note contract fixtures deserialize cleanly`() {
+        val strictJson = Json { ignoreUnknownKeys = false }
+
+        val createReqFile = locateFile(
+            "contracts/fixtures/note_create_request.json",
+            "../contracts/fixtures/note_create_request.json",
+            "../../contracts/fixtures/note_create_request.json",
+        )
+        val createReq = strictJson.decodeFromString<CreateNoteRequestDto>(createReqFile.readText())
+        assertTrue(createReq.content.isNotBlank())
+
+        val noteFile = locateFile(
+            "contracts/fixtures/note_ok.json",
+            "../contracts/fixtures/note_ok.json",
+            "../../contracts/fixtures/note_ok.json",
+        )
+        val noteDto = strictJson.decodeFromString<NoteDto>(noteFile.readText())
+        val noteDomain = noteDto.toDomain()
+        assertEquals(noteDto.id, noteDomain.id)
+        assertEquals(noteDto.content, noteDomain.content)
+        assertEquals(noteDto.createdAt, noteDomain.createdAt)
+        assertEquals(noteDto.updatedAt, noteDomain.updatedAt)
+
+        val listFile = locateFile(
+            "contracts/fixtures/notes_list_ok.json",
+            "../contracts/fixtures/notes_list_ok.json",
+            "../../contracts/fixtures/notes_list_ok.json",
+        )
+        val listDto = strictJson.decodeFromString<NotesListResponseDto>(listFile.readText())
+        assertEquals(2, listDto.items.size)
+        assertEquals(listDto.items.first().toDomain().id, listDto.items.first().id)
     }
 
     /**
