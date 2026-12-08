@@ -11,16 +11,29 @@ import (
 	"time"
 
 	"github.com/GontIhc/echobox/backend/internal/httpapi"
+	"github.com/GontIhc/echobox/backend/internal/store"
 )
 
 func main() {
-	// 从环境变量读取监听地址与版本号，未设置时使用默认值
+	// 从环境变量读取监听地址、版本号与 SQLite 数据库路径，未设置时使用默认值
 	addr := envOrDefault("ECHOBOX_ADDR", ":8080")
 	version := envOrDefault("ECHOBOX_VERSION", "0.1.0-dev")
+	dbPath := envOrDefault("ECHOBOX_DB_PATH", "echobox.db")
 
-	// 构建 HTTP 路由处理器（注入当前版本号）
+	noteStore, err := store.OpenSQLite(dbPath, nil)
+	if err != nil {
+		log.Fatalf("open sqlite store (%s): %v", dbPath, err)
+	}
+	defer func() {
+		if err := noteStore.Close(); err != nil {
+			log.Printf("close sqlite store failed: %v", err)
+		}
+	}()
+
+	// 构建 HTTP 路由处理器（注入当前版本号与笔记存储）
 	handler := httpapi.NewHandler(httpapi.Config{
 		Version: version,
+		Notes:   noteStore,
 	})
 
 	// 配置 HTTP 服务器；ReadHeaderTimeout 可防止慢速请求头攻击（Slowloris）

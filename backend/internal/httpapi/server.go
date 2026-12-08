@@ -35,6 +35,8 @@ func NewHandler(cfg Config) http.Handler {
 		writeJSON(w, http.StatusOK, payload)
 	})
 
+	registerNotesRoutes(mux, cfg.Notes)
+
 	return mux
 }
 

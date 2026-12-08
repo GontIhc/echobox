@@ -7,11 +7,12 @@ const defaultServiceName = "echobox-backend"
 const defaultVersion = "0.1.0-dev"
 
 // Config configures the HTTP API handler.
-// 用于在初始化路由时注入服务名、版本号及时间函数（方便单元测试固定时间）。
+// 用于在初始化路由时注入服务名、版本号、时间函数及笔记存储（方便单元测试注入）。
 type Config struct {
 	Service string
 	Version string
 	Now     func() time.Time
+	Notes   NoteStore
 }
 
 // HealthResponse defines the GET /health JSON payload matching contracts/openapi.yaml.
