@@ -16,9 +16,9 @@
 
 ### Day 2：持久化地基（SQLite + Room）
 
-- [ ] `contracts/` 新增 `Note` 数据模型及 `POST /notes`、`GET /notes` 契约与 fixtures
-- [ ] Go 后端接入纯 Go SQLite（`modernc.org/sqlite`），实现建表迁移与灵感 CRUD
-- [ ] Android 客户端接入 Room 数据库，定义 `NoteEntity`、`NoteDao` 并编写本地数据库单元测试
+- [x] `contracts/` 新增 `Note` 数据模型及 `POST /notes`、`GET /notes` 契约与 fixtures
+- [x] Go 后端接入纯 Go SQLite（`modernc.org/sqlite`），实现建表迁移与灵感 CRUD
+- [x] Android 客户端接入 Room 数据库，定义 `NoteEntity`、`NoteDao` 并编写本地数据库单元测试
 
 ### Day 3：契约深化与 Tag 自动发布流水线
 

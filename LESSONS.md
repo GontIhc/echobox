@@ -36,3 +36,13 @@
 - **现象**：本地环境已安装 `android-34` 与 `android-36`，但未安装 `android-35`，若工程盲目配置 `compileSdk = 35` 会导致离线/非自动下载环境下构建失败。
 - **根因**：未先校验本地 SDK `platforms/` 列表即套用新模板参数。
 - **对策 / 守卫落点**：初始化阶段在 [android/app/build.gradle.kts](android/app/build.gradle.kts) 显式锁定 `compileSdk = 34`、`targetSdk = 34`，并在 [docs/code-standards.md](docs/code-standards.md) 与 [docs/subsystems/android.md](docs/subsystems/android.md) 中同步固化基线版本（注：当前无独立 CI 校验步骤）。
+
+
+### [2026-12-08] `modernc.org/sqlite` 自动拉取最新版导致 `go.mod` 工具链越过 CI 基线
+
+- **状态**：`[LOGGED-1]`
+- **出现次数**：1
+- **子系统**：`backend` / `ci`
+- **现象**：直接执行 `go get modernc.org/sqlite` 拉取了 `v1.64.0`，该版本在 `go.mod` 中声明 `go 1.26.0`，自动将 `backend/go.mod` 从 `go 1.24` 升级为 `go 1.26.0` 并触发本地工具链自动下载 `go1.26.11`，与 `.github/workflows/ci.yml` 锁定的 `go-version: "1.24"` 冲突。
+- **根因**：`go get` 默认解析最新 release（`v1.64.0`），未预先检查上游 `.mod` 的最低 Go 版本要求与 CI `go-version` 基线是否一致。
+- **对策 / 守卫落点**：检索上游各版本 `.mod` 后改锁兼容 Go 1.24 的 `modernc.org/sqlite v1.44.3`，并用 `GOTOOLCHAIN=local` 校验 `backend/go.mod` 保持 `go 1.24.0`；后续在 Go 侧引入新依赖前先确认其 `go` 指令版本不高于 CI 基线。
