@@ -32,9 +32,9 @@
 
 ### Day 4–5：灵感捕捉 UI 与离线 Outbox 队列
 
-- [ ] Android 首页升级为“极速捕捉流”：支持快速录入文本灵感与状态标记（`PENDING_SYNC` / `SYNCED` / `FAILED`）
-- [ ] 实现基于 Room Outbox 表的幂等上传队列（客户端生成 `client_id` UUID 防重，可结合 WorkManager 调度）
-- [ ] Go 后端支持基于 `client_id` 的幂等写入与增量拉取（`GET /notes?updated_after=...`）
+- [x] Android 首页升级为“极速捕捉流”：支持快速录入文本灵感与状态标记（`PENDING_SYNC` / `SYNCED` / `FAILED`）
+- [x] 实现基于 Room Outbox 表的幂等上传队列（客户端生成 `client_id` UUID 防重，可结合 WorkManager 调度）
+- [x] Go 后端支持基于 `client_id` 的幂等写入与增量拉取（`GET /notes?updated_after=...`）
 
 ### Day 6–7：SQLite FTS5 全文检索与标签归档
 
