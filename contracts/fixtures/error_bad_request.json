@@ -1,0 +1,5 @@
+{
+  "code": "INVALID_ARGUMENT",
+  "message": "content must not be empty",
+  "request_id": "req_01"
+}
