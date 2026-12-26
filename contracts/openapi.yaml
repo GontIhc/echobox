@@ -48,7 +48,25 @@ paths:
               create:
                 value:
                   content: 用 SQLite 和 Room 搭好 EchoBox 持久化地基
+              idempotent:
+                value:
+                  content: 离线捕捉后通过 client_id 幂等同步
+                  client_id: 550e8400-e29b-41d4-a716-446655440000
       responses:
+        "200":
+          description: 幂等重放命中已有灵感笔记（client_id 已存在）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Note"
+              examples:
+                replayed:
+                  value:
+                    id: note_01
+                    client_id: 550e8400-e29b-41d4-a716-446655440000
+                    content: 离线捕捉后通过 client_id 幂等同步
+                    created_at: "2026-12-08T08:00:00Z"
+                    updated_at: "2026-12-08T08:00:00Z"
         "201":
           description: 灵感笔记创建成功
           content:
@@ -95,8 +113,22 @@ paths:
     get:
       summary: 获取灵感笔记列表
       operationId: listNotes
-      description: 按创建时间倒序（最新在前）返回灵感笔记列表。
+      description: 按创建时间倒序（最新在前）返回灵感笔记列表；支持通过 updated_after 增量拉取。
+      parameters:
+        - name: updated_after
+          in: query
+          required: false
+          description: 仅返回 updated_at 晚于该 RFC3339 时间戳（按 UTC 比较）的灵感笔记。
+          schema:
+            type: string
+            format: date-time
       responses:
+        "400":
+          description: 查询参数不合法（如 updated_after 不是有效 RFC3339 时间戳）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: 获取成功
           content:
@@ -166,6 +198,11 @@ components:
         content:
           type: string
           minLength: 1
+        client_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: 可选的客户端幂等键（建议 UUID），重复提交相同 client_id 返回既有笔记。
     Note:
       type: object
       additionalProperties: false
@@ -178,6 +215,10 @@ components:
         id:
           type: string
           minLength: 1
+        client_id:
+          type: string
+          minLength: 1
+          maxLength: 128
         content:
           type: string
           minLength: 1
