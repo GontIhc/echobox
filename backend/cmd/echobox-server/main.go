@@ -14,10 +14,13 @@ import (
 	"github.com/GontIhc/echobox/backend/internal/store"
 )
 
+// buildVersion is overridden at release build time via -ldflags "-X main.buildVersion=<version>".
+var buildVersion = "0.1.0-dev"
+
 func main() {
 	// 从环境变量读取监听地址、版本号与 SQLite 数据库路径，未设置时使用默认值
 	addr := envOrDefault("ECHOBOX_ADDR", ":8080")
-	version := envOrDefault("ECHOBOX_VERSION", "0.1.0-dev")
+	version := envOrDefault("ECHOBOX_VERSION", buildVersion)
 	dbPath := envOrDefault("ECHOBOX_DB_PATH", "echobox.db")
 
 	noteStore, err := store.OpenSQLite(dbPath, nil)

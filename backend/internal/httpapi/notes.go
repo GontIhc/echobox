@@ -35,27 +35,27 @@ func registerNotesRoutes(mux *http.ServeMux, notes NoteStore) {
 func handleCreateNote(notes NoteStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if notes == nil {
-			writeJSONError(w, http.StatusServiceUnavailable, "note store unavailable")
+			writeError(w, r, http.StatusServiceUnavailable, ErrCodeServiceUnavailable, "note store unavailable")
 			return
 		}
 
 		req, err := decodeCreateNoteRequest(r.Body)
 		if err != nil {
-			writeJSONError(w, http.StatusBadRequest, "invalid request body")
+			writeError(w, r, http.StatusBadRequest, ErrCodeInvalidArgument, "invalid request body")
 			return
 		}
 		if strings.TrimSpace(req.Content) == "" {
-			writeJSONError(w, http.StatusBadRequest, "content must not be empty")
+			writeError(w, r, http.StatusBadRequest, ErrCodeInvalidArgument, "content must not be empty")
 			return
 		}
 
 		note, err := notes.CreateNote(r.Context(), req.Content)
 		if err != nil {
 			if errors.Is(err, store.ErrInvalidContent) {
-				writeJSONError(w, http.StatusBadRequest, err.Error())
+				writeError(w, r, http.StatusBadRequest, ErrCodeInvalidArgument, err.Error())
 				return
 			}
-			writeJSONError(w, http.StatusInternalServerError, "failed to create note")
+			writeError(w, r, http.StatusInternalServerError, ErrCodeInternal, "failed to create note")
 			return
 		}
 
@@ -66,13 +66,13 @@ func handleCreateNote(notes NoteStore) http.HandlerFunc {
 func handleListNotes(notes NoteStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if notes == nil {
-			writeJSONError(w, http.StatusServiceUnavailable, "note store unavailable")
+			writeError(w, r, http.StatusServiceUnavailable, ErrCodeServiceUnavailable, "note store unavailable")
 			return
 		}
 
 		items, err := notes.ListNotes(r.Context())
 		if err != nil {
-			writeJSONError(w, http.StatusInternalServerError, "failed to list notes")
+			writeError(w, r, http.StatusInternalServerError, ErrCodeInternal, "failed to list notes")
 			return
 		}
 		if items == nil {
@@ -95,8 +95,4 @@ func decodeCreateNoteRequest(body io.Reader) (CreateNoteRequest, error) {
 		return CreateNoteRequest{}, errors.New("unexpected trailing JSON content")
 	}
 	return req, nil
-}
-
-func writeJSONError(w http.ResponseWriter, status int, message string) {
-	writeJSON(w, status, map[string]string{"error": message})
 }

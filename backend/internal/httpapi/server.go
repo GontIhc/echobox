@@ -37,7 +37,7 @@ func NewHandler(cfg Config) http.Handler {
 
 	registerNotesRoutes(mux, cfg.Notes)
 
-	return mux
+	return withRequestID(withJSONErrorEnvelope(mux))
 }
 
 // writeJSON 将任意数据结构序列化为 JSON 并写入 HTTP 响应，同时附带标准 Content-Type 头。
