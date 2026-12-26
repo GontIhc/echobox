@@ -1,5 +1,7 @@
 package com.echobox.app.data
 
+import com.echobox.app.core.network.ApiException
+import com.echobox.app.core.network.ErrorEnvelopeParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +51,11 @@ class HealthRepository(
             // use {} 会在代码块结束时自动关闭 Response，防止底层连接泄漏
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
+                    val errorBody = response.body?.string()
+                    val parsedError = ErrorEnvelopeParser.parseOrNull(errorBody)
+                    if (parsedError != null) {
+                        return@withContext Result.failure(ApiException(response.code, parsedError))
+                    }
                     return@withContext Result.failure(
                         IOException("HTTP ${response.code} ${response.message}".trim()),
                     )

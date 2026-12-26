@@ -1,5 +1,6 @@
 package com.echobox.app
 
+import com.echobox.app.core.network.ApiException
 import com.echobox.app.data.HealthRepository
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
@@ -62,6 +63,29 @@ class HealthRepositoryTest {
         val result = repository.fetchHealth()
 
         assertTrue("expected failure on HTTP 500", result.isFailure)
+    }
+
+    @Test
+    fun `fetchHealth parses ErrorResponse envelope on HTTP error`() = runBlocking {
+        val errorJson = findContractFile("contracts/fixtures/error_bad_request.json").readText()
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(503)
+                .addHeader("Content-Type", "application/json")
+                .setBody(errorJson),
+        )
+
+        val repository = HealthRepository(baseUrl = server.url("/").toString().trimEnd('/'))
+        val result = repository.fetchHealth()
+
+        assertTrue("expected failure on HTTP 503", result.isFailure)
+        val ex = result.exceptionOrNull()
+        assertTrue("expected ApiException but got $ex", ex is ApiException)
+        val apiEx = ex as ApiException
+        assertEquals(503, apiEx.httpStatus)
+        assertEquals("INVALID_ARGUMENT", apiEx.error.code)
+        assertEquals("content must not be empty", apiEx.error.message)
+        assertEquals("req_01", apiEx.error.requestId)
     }
 
     @Test

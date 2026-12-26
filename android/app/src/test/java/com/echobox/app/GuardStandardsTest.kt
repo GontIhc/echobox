@@ -1,6 +1,7 @@
 package com.echobox.app
 
 import com.echobox.app.core.designsystem.EchoBoxTokenSpec
+import com.echobox.app.core.network.ErrorResponse
 import com.echobox.app.data.HealthResponse
 import com.echobox.app.feature.notes.data.CreateNoteRequestDto
 import com.echobox.app.feature.notes.data.NoteDto
@@ -92,6 +93,23 @@ class GuardStandardsTest {
         val listDto = strictJson.decodeFromString<NotesListResponseDto>(listFile.readText())
         assertEquals(2, listDto.items.size)
         assertEquals(listDto.items.first().toDomain().id, listDto.items.first().id)
+    }
+
+    /**
+     * 守卫 2c：使用前后端共享的 error_bad_request.json 样本校验统一错误信封 DTO。
+     */
+    @Test
+    fun `shared error_bad_request contract fixture deserializes cleanly`() {
+        val strictJson = Json { ignoreUnknownKeys = false }
+        val errorFile = locateFile(
+            "contracts/fixtures/error_bad_request.json",
+            "../contracts/fixtures/error_bad_request.json",
+            "../../contracts/fixtures/error_bad_request.json",
+        )
+        val parsed = strictJson.decodeFromString<ErrorResponse>(errorFile.readText())
+        assertEquals("INVALID_ARGUMENT", parsed.code)
+        assertTrue(parsed.message.isNotBlank())
+        assertEquals("req_01", parsed.requestId)
     }
 
     /**

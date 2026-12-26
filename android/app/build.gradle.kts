@@ -15,7 +15,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = providers.gradleProperty("echoboxVersionName").orElse("0.1.0").get()
 
         buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080\"")
     }
