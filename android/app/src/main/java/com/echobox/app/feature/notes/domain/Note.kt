@@ -8,4 +8,7 @@ data class Note(
     val content: String,
     val createdAt: String,
     val updatedAt: String,
+    val clientId: String? = null,
+    val syncStatus: SyncStatus = SyncStatus.SYNCED,
+    val lastSyncError: String? = null,
 )

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.echobox.app.core.database.EchoBoxDatabase
 import com.echobox.app.feature.notes.domain.Note
+import com.echobox.app.feature.notes.domain.SyncStatus
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -20,12 +21,14 @@ import org.robolectric.annotation.Config
 class NoteDaoTest {
     private lateinit var database: EchoBoxDatabase
     private lateinit var dao: NoteDao
+    private lateinit var outboxDao: OutboxDao
 
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         database = EchoBoxDatabase.createInMemory(context)
         dao = database.noteDao()
+        outboxDao = database.outboxDao()
     }
 
     @After
@@ -135,6 +138,9 @@ class NoteDaoTest {
             content = "双向映射验证",
             createdAt = "2026-12-08T08:00:00Z",
             updatedAt = "2026-12-08T08:01:00Z",
+            clientId = "cid_01",
+            syncStatus = SyncStatus.FAILED,
+            lastSyncError = "timeout",
         )
 
         val entity = domain.toEntity()
@@ -142,6 +148,78 @@ class NoteDaoTest {
         assertEquals(domain.content, entity.content)
         assertEquals(domain.createdAt, entity.createdAt)
         assertEquals(domain.updatedAt, entity.updatedAt)
+        assertEquals(domain.clientId, entity.clientId)
+        assertEquals(domain.syncStatus.name, entity.syncStatus)
+        assertEquals(domain.lastSyncError, entity.lastSyncError)
         assertEquals(domain, entity.toDomain())
+    }
+
+    @Test
+    fun `noteDao supports clientId lookup, sync status update, and latest synced cursor`() = runBlocking {
+        val synced = NoteEntity(
+            id = "note_01",
+            content = "已同步",
+            createdAt = "2026-12-08T08:00:00Z",
+            updatedAt = "2026-12-08T08:05:00Z",
+            clientId = "cid_01",
+            syncStatus = SyncStatus.SYNCED.name,
+        )
+        val pending = NoteEntity(
+            id = "local_cid_02",
+            content = "待同步",
+            createdAt = "2026-12-08T09:00:00Z",
+            updatedAt = "2026-12-08T09:00:00Z",
+            clientId = "cid_02",
+            syncStatus = SyncStatus.PENDING_SYNC.name,
+        )
+        dao.upsert(synced)
+        dao.upsert(pending)
+
+        assertEquals(synced, dao.findByClientId("cid_01"))
+        assertEquals("2026-12-08T08:05:00Z", dao.findLatestSyncedUpdatedAt())
+
+        assertEquals(1, dao.updateSyncStatus("local_cid_02", SyncStatus.FAILED.name, "offline"))
+        val updated = dao.findById("local_cid_02")
+        assertEquals(SyncStatus.FAILED.name, updated?.syncStatus)
+        assertEquals("offline", updated?.lastSyncError)
+    }
+
+    @Test
+    fun `outboxDao lists actionable entries oldest first and deletes by clientId`() = runBlocking {
+        val older = OutboxEntity(
+            clientId = "cid_1",
+            localNoteId = "local_cid_1",
+            content = "older",
+            status = SyncStatus.PENDING_SYNC.name,
+            createdAt = "2026-12-08T08:00:00Z",
+            updatedAt = "2026-12-08T08:00:00Z",
+        )
+        val failed = OutboxEntity(
+            clientId = "cid_2",
+            localNoteId = "local_cid_2",
+            content = "failed",
+            status = SyncStatus.FAILED.name,
+            retryCount = 1,
+            lastError = "network",
+            createdAt = "2026-12-08T08:01:00Z",
+            updatedAt = "2026-12-08T08:02:00Z",
+        )
+        val synced = OutboxEntity(
+            clientId = "cid_3",
+            localNoteId = "local_cid_3",
+            content = "done",
+            status = SyncStatus.SYNCED.name,
+            createdAt = "2026-12-08T08:03:00Z",
+            updatedAt = "2026-12-08T08:03:00Z",
+        )
+
+        outboxDao.upsert(failed)
+        outboxDao.upsert(older)
+        outboxDao.upsert(synced)
+
+        assertEquals(listOf("cid_1", "cid_2"), outboxDao.listActionable().map { it.clientId })
+        assertEquals(failed, outboxDao.findByLocalNoteId("local_cid_2"))
+        assertEquals(1, outboxDao.deleteByClientId("cid_1"))
+        assertNull(outboxDao.findByClientId("cid_1"))
     }
 }

@@ -13,4 +13,20 @@
     <string name="label_error_detail">Error Detail</string>
     <string name="action_refresh">Refresh Status</string>
     <string name="roadmap_hint">L0 Day 1 Minimal Loop: Android Compose to Go /health pipeline is wired.</string>
+    <string name="capture_title">EchoBox</string>
+    <string name="capture_subtitle">Fast Capture · Offline-First Sync</string>
+    <string name="capture_input_placeholder">Jot down a quick idea…</string>
+    <string name="capture_action_save">Capture</string>
+    <string name="capture_action_sync">Sync</string>
+    <string name="capture_action_syncing">Syncing…</string>
+    <string name="capture_action_diagnostics">Status</string>
+    <string name="capture_action_retry">Retry</string>
+    <string name="capture_action_dismiss">Dismiss</string>
+    <string name="capture_empty_state">No notes yet. Capture your first idea above.</string>
+    <string name="capture_sync_status_pending">Pending Sync</string>
+    <string name="capture_sync_status_synced">Synced</string>
+    <string name="capture_sync_status_failed">Sync Failed</string>
+    <string name="capture_sync_error_prefix">Sync error: %1$s</string>
+    <string name="capture_sync_summary">Last sync: pushed %1$d · failed %2$d · pulled %3$d</string>
+    <string name="action_back_to_capture">Back to Capture</string>
 </resources>

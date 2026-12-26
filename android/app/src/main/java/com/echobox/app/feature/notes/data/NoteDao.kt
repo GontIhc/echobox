@@ -19,6 +19,15 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): NoteEntity?
 
+    @Query("SELECT * FROM notes WHERE client_id = :clientId LIMIT 1")
+    suspend fun findByClientId(clientId: String): NoteEntity?
+
+    @Query("SELECT MAX(updated_at) FROM notes WHERE sync_status = 'SYNCED'")
+    suspend fun findLatestSyncedUpdatedAt(): String?
+
+    @Query("UPDATE notes SET sync_status = :status, last_sync_error = :lastError WHERE id = :id")
+    suspend fun updateSyncStatus(id: String, status: String, lastError: String?): Int
+
     @Query("DELETE FROM notes WHERE id = :id")
     suspend fun deleteById(id: String): Int
 }

@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +38,7 @@ fun HealthScreen(
     endpointUrl: String,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
 ) {
     val colors = EchoBoxTheme.colors
     Scaffold(
@@ -50,6 +52,11 @@ fun HealthScreen(
                 .padding(EchoBoxSpacing.xl),
             verticalArrangement = Arrangement.spacedBy(EchoBoxSpacing.lg),
         ) {
+            if (onBack != null) {
+                TextButton(onClick = onBack) {
+                    Text(text = stringResource(R.string.action_back_to_capture))
+                }
+            }
             Text(
                 text = stringResource(R.string.home_title),
                 style = MaterialTheme.typography.headlineMedium,

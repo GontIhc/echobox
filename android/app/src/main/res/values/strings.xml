@@ -13,4 +13,20 @@
     <string name="label_error_detail">错误详情</string>
     <string name="action_refresh">刷新状态</string>
     <string name="roadmap_hint">L0 Day 1 最小闭环：已打通 Android Compose 与 Go /health 契约管道。</string>
+    <string name="capture_title">EchoBox 灵匣</string>
+    <string name="capture_subtitle">极速捕捉灵感 · 离线优先自动同步</string>
+    <string name="capture_input_placeholder">记下此刻闪现的想法…</string>
+    <string name="capture_action_save">捕捉保存</string>
+    <string name="capture_action_sync">同步</string>
+    <string name="capture_action_syncing">同步中…</string>
+    <string name="capture_action_diagnostics">服务状态</string>
+    <string name="capture_action_retry">重试</string>
+    <string name="capture_action_dismiss">忽略</string>
+    <string name="capture_empty_state">还没有灵感记录，写下第一条吧。</string>
+    <string name="capture_sync_status_pending">待同步</string>
+    <string name="capture_sync_status_synced">已同步</string>
+    <string name="capture_sync_status_failed">同步失败</string>
+    <string name="capture_sync_error_prefix">同步异常：%1$s</string>
+    <string name="capture_sync_summary">最近同步：推送 %1$d · 失败 %2$d · 拉取 %3$d</string>
+    <string name="action_back_to_capture">返回灵感流</string>
 </resources>

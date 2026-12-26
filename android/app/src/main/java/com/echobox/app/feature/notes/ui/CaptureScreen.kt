@@ -1,0 +1,293 @@
+package com.echobox.app.feature.notes.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.echobox.app.R
+import com.echobox.app.core.designsystem.EchoBoxSpacing
+import com.echobox.app.core.designsystem.EchoBoxTheme
+import com.echobox.app.feature.notes.domain.Note
+import com.echobox.app.feature.notes.domain.SyncStatus
+import com.echobox.app.feature.notes.presentation.CaptureUiIntent
+import com.echobox.app.feature.notes.presentation.CaptureUiState
+
+/**
+ * 极速捕捉流主页面（无状态 Composable）：
+ * 仅接收不可变 CaptureUiState 与事件回调，不直接持有网络或数据库依赖。
+ */
+@Composable
+fun CaptureScreen(
+    uiState: CaptureUiState,
+    onIntent: (CaptureUiIntent) -> Unit,
+    onOpenDiagnostics: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = EchoBoxTheme.colors
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = colors.background,
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(EchoBoxSpacing.xl),
+            verticalArrangement = Arrangement.spacedBy(EchoBoxSpacing.md),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.capture_title),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = colors.labelPrimary,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = stringResource(R.string.capture_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.labelSecondary,
+                    )
+                }
+                TextButton(onClick = onOpenDiagnostics) {
+                    Text(text = stringResource(R.string.capture_action_diagnostics))
+                }
+            }
+
+            ElevatedCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.elevatedCardColors(containerColor = colors.surface),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(EchoBoxSpacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(EchoBoxSpacing.sm),
+                ) {
+                    OutlinedTextField(
+                        value = uiState.draft,
+                        onValueChange = { onIntent(CaptureUiIntent.DraftChanged(it)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = {
+                            Text(text = stringResource(R.string.capture_input_placeholder))
+                        },
+                        minLines = 2,
+                        maxLines = 5,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(EchoBoxSpacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Button(
+                            onClick = { onIntent(CaptureUiIntent.SubmitCapture) },
+                            enabled = uiState.draft.isNotBlank(),
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(text = stringResource(R.string.capture_action_save))
+                        }
+                        OutlinedButton(
+                            onClick = { onIntent(CaptureUiIntent.SyncNow) },
+                            enabled = !uiState.isSyncing,
+                            shape = MaterialTheme.shapes.medium,
+                        ) {
+                            if (uiState.isSyncing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .padding(end = EchoBoxSpacing.xs),
+                                    strokeWidth = 2.dp,
+                                )
+                                Text(text = stringResource(R.string.capture_action_syncing))
+                            } else {
+                                Text(text = stringResource(R.string.capture_action_sync))
+                            }
+                        }
+                    }
+                }
+            }
+
+            uiState.lastSyncError?.let { errorMessage ->
+                Surface(
+                    color = colors.errorContainer,
+                    contentColor = colors.onErrorContainer,
+                    shape = MaterialTheme.shapes.small,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = EchoBoxSpacing.md, vertical = EchoBoxSpacing.sm),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.capture_sync_error_prefix, errorMessage),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { onIntent(CaptureUiIntent.DismissError) }) {
+                            Text(text = stringResource(R.string.capture_action_dismiss))
+                        }
+                    }
+                }
+            }
+
+            uiState.lastSyncSummary?.let { summary ->
+                Text(
+                    text = stringResource(
+                        R.string.capture_sync_summary,
+                        summary.pushedCount,
+                        summary.failedCount,
+                        summary.pulledCount,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.labelSecondary,
+                )
+            }
+
+            if (uiState.notes.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.capture_empty_state),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.labelSecondary,
+                    modifier = Modifier.padding(vertical = EchoBoxSpacing.lg),
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(EchoBoxSpacing.sm),
+                ) {
+                    items(items = uiState.notes, key = { it.id }) { note ->
+                        NoteCard(
+                            note = note,
+                            onRetry = { onIntent(CaptureUiIntent.RetryNote(note.id)) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoteCard(
+    note: Note,
+    onRetry: () -> Unit,
+) {
+    val colors = EchoBoxTheme.colors
+    ElevatedCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.elevatedCardColors(containerColor = colors.surface),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(EchoBoxSpacing.lg),
+            verticalArrangement = Arrangement.spacedBy(EchoBoxSpacing.sm),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SyncStatusBadge(status = note.syncStatus)
+                Text(
+                    text = note.createdAt,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.labelSecondary,
+                )
+            }
+            Text(
+                text = note.content,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.labelPrimary,
+            )
+            if (note.syncStatus == SyncStatus.FAILED) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = note.lastSyncError.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onErrorContainer,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onRetry) {
+                        Text(text = stringResource(R.string.capture_action_retry))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SyncStatusBadge(status: SyncStatus) {
+    val colors = EchoBoxTheme.colors
+    val (container, content, labelRes) = when (status) {
+        SyncStatus.PENDING_SYNC -> Triple(
+            colors.warningContainer,
+            colors.onWarningContainer,
+            R.string.capture_sync_status_pending,
+        )
+
+        SyncStatus.SYNCED -> Triple(
+            colors.successContainer,
+            colors.onSuccessContainer,
+            R.string.capture_sync_status_synced,
+        )
+
+        SyncStatus.FAILED -> Triple(
+            colors.errorContainer,
+            colors.onErrorContainer,
+            R.string.capture_sync_status_failed,
+        )
+    }
+
+    Surface(
+        color = container,
+        contentColor = content,
+        shape = MaterialTheme.shapes.small,
+    ) {
+        Text(
+            text = stringResource(labelRes),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(
+                horizontal = EchoBoxSpacing.sm,
+                vertical = EchoBoxSpacing.xs,
+            ),
+        )
+    }
+}

@@ -93,6 +93,25 @@ class GuardStandardsTest {
         val listDto = strictJson.decodeFromString<NotesListResponseDto>(listFile.readText())
         assertEquals(2, listDto.items.size)
         assertEquals(listDto.items.first().toDomain().id, listDto.items.first().id)
+
+        val idempotentReqFile = locateFile(
+            "contracts/fixtures/note_create_idempotent_request.json",
+            "../contracts/fixtures/note_create_idempotent_request.json",
+            "../../contracts/fixtures/note_create_idempotent_request.json",
+        )
+        val idempotentReq = strictJson.decodeFromString<CreateNoteRequestDto>(idempotentReqFile.readText())
+        assertTrue(idempotentReq.content.isNotBlank())
+        assertEquals("550e8400-e29b-41d4-a716-446655440000", idempotentReq.clientId)
+
+        val idempotentOkFile = locateFile(
+            "contracts/fixtures/note_idempotent_ok.json",
+            "../contracts/fixtures/note_idempotent_ok.json",
+            "../../contracts/fixtures/note_idempotent_ok.json",
+        )
+        val idempotentDto = strictJson.decodeFromString<NoteDto>(idempotentOkFile.readText())
+        val idempotentDomain = idempotentDto.toDomain()
+        assertEquals("550e8400-e29b-41d4-a716-446655440000", idempotentDomain.clientId)
+        assertEquals(com.echobox.app.feature.notes.domain.SyncStatus.SYNCED, idempotentDomain.syncStatus)
     }
 
     /**

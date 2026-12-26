@@ -6,32 +6,65 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.echobox.app.core.database.EchoBoxDatabase
 import com.echobox.app.core.designsystem.EchoBoxTheme
+import com.echobox.app.feature.notes.data.HttpNotesRemoteDataSource
+import com.echobox.app.feature.notes.data.NotesSyncWorker
+import com.echobox.app.feature.notes.data.OfflineFirstNotesRepository
+import com.echobox.app.feature.notes.presentation.CaptureViewModel
+import com.echobox.app.feature.notes.ui.CaptureScreen
 import com.echobox.app.ui.HealthScreen
 import com.echobox.app.ui.HealthViewModel
 
 /**
- * 应用唯一入口 Activity，负责挂载 Jetpack Compose 根视图并注入 ViewModel。
+ * 应用唯一入口 Activity：默认挂载极速捕捉流首页，并保留服务健康检查诊断入口。
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // 开启全面屏沉浸式布局（内容可延伸至状态栏与导航栏下方，由 Scaffold 的 innerPadding 避让）
         enableEdgeToEdge()
+        val appContext = applicationContext
         setContent {
             EchoBoxTheme {
-                // 通过自定义 Factory 将 BuildConfig.API_BASE_URL 注入 ViewModel，保证跨配置重建时状态保留
-                val healthViewModel: HealthViewModel = viewModel(
-                    factory = HealthViewModel.factory(BuildConfig.API_BASE_URL),
+                var showDiagnostics by rememberSaveable { mutableStateOf(false) }
+
+                val notesRepository = remember(appContext) {
+                    val db = EchoBoxDatabase.getInstance(appContext)
+                    OfflineFirstNotesRepository(
+                        noteDao = db.noteDao(),
+                        outboxDao = db.outboxDao(),
+                        remote = HttpNotesRemoteDataSource(baseUrl = BuildConfig.API_BASE_URL),
+                        onOutboxEnqueued = { NotesSyncWorker.enqueue(appContext) },
+                    )
+                }
+                val captureViewModel: CaptureViewModel = viewModel(
+                    factory = CaptureViewModel.factory(notesRepository, autoSync = true),
                 )
-                // 将 StateFlow 转为 Compose 可观察的 State；状态变化时自动触发界面重组
-                val uiState by healthViewModel.uiState.collectAsState()
-                HealthScreen(
-                    uiState = uiState,
-                    endpointUrl = BuildConfig.API_BASE_URL,
-                    onRefresh = healthViewModel::refresh,
-                )
+
+                if (showDiagnostics) {
+                    val healthViewModel: HealthViewModel = viewModel(
+                        factory = HealthViewModel.factory(BuildConfig.API_BASE_URL),
+                    )
+                    val healthState by healthViewModel.uiState.collectAsState()
+                    HealthScreen(
+                        uiState = healthState,
+                        endpointUrl = BuildConfig.API_BASE_URL,
+                        onRefresh = healthViewModel::refresh,
+                        onBack = { showDiagnostics = false },
+                    )
+                } else {
+                    val captureState by captureViewModel.uiState.collectAsState()
+                    CaptureScreen(
+                        uiState = captureState,
+                        onIntent = captureViewModel::onIntent,
+                        onOpenDiagnostics = { showDiagnostics = true },
+                    )
+                }
             }
         }
     }
