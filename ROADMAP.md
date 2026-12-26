@@ -22,9 +22,9 @@
 
 ### Day 3：契约深化与 Tag 自动发布流水线
 
-- [ ] 完善 `contracts/` 错误响应统一信封（`ErrorResponse`：code、message、request_id）
-- [ ] 新增 `.github/workflows/release.yml`：push `v*` Tag 自动编译 Go 跨平台二进制与 Android APK
-- [ ] 流水线自动生成中英双语 Release Notes，区分 Latest（`v*-rc.*` 预发布/测试）与 Stable（`v*` 正式）通道
+- [x] 完善 `contracts/` 错误响应统一信封（`ErrorResponse`：code、message、request_id）
+- [x] 新增 `.github/workflows/release.yml`：push `v*` Tag 自动编译 Go 跨平台二进制与 Android APK
+- [x] 流水线自动生成中英双语 Release Notes，区分 Latest（`v*-rc.*` 预发布/测试）与 Stable（`v*` 正式）通道
 
 ---
 
