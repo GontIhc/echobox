@@ -1,0 +1,239 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-backend:
+    name: Build Go Backend Binaries
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: backend/go.mod
+
+      - name: Vet and test with race detector
+        working-directory: backend
+        run: |
+          go vet ./...
+          go test -race -v ./...
+
+      - name: Cross-compile static binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          mkdir -p dist/backend
+
+          targets=(
+            "linux/amd64"
+            "linux/arm64"
+            "darwin/amd64"
+            "darwin/arm64"
+            "windows/amd64"
+          )
+
+          for target in "${targets[@]}"; do
+            GOOS="${target%/*}"
+            GOARCH="${target#*/}"
+            EXT=""
+            if [ "${GOOS}" = "windows" ]; then
+              EXT=".exe"
+            fi
+            OUT="../dist/backend/echobox-server-${TAG}-${GOOS}-${GOARCH}${EXT}"
+            echo "Building ${OUT} (version=${VERSION})"
+            (
+              cd backend
+              CGO_ENABLED=0 GOOS="${GOOS}" GOARCH="${GOARCH}" go build \
+                -trimpath \
+                -ldflags "-s -w -X main.buildVersion=${VERSION}" \
+                -o "${OUT}" \
+                ./cmd/echobox-server
+            )
+          done
+
+      - name: Upload backend release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-backend
+          path: dist/backend/*
+          if-no-files-found: error
+
+  build-android:
+    name: Build Android APKs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run tests and assemble debug and release APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          cd android
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleDebug assembleRelease \
+            "-PechoboxVersionName=${VERSION}" \
+            --no-daemon
+          mkdir -p ../dist/android
+          cp app/build/outputs/apk/debug/app-debug.apk \
+            "../dist/android/echobox-android-${TAG}-debug.apk"
+          cp app/build/outputs/apk/release/app-release-unsigned.apk \
+            "../dist/android/echobox-android-${TAG}-release-unsigned.apk"
+
+      - name: Upload Android release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: dist/android/*
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs:
+      - build-backend
+      - build-android
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download backend artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: release-backend
+          path: dist
+
+      - name: Download Android artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: release-android
+          path: dist
+
+      - name: Generate checksums and bilingual release notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+
+          (
+            cd dist
+            sha256sum echobox-* > SHA256SUMS.txt
+          )
+
+          if [[ "${TAG}" == *-* ]]; then
+            CHANNEL_ZH="Latest（预发布 / 测试通道）"
+            CHANNEL_EN="Latest (Pre-release / Testing Channel)"
+            RELEASE_FLAG="--prerelease"
+          else
+            CHANNEL_ZH="Stable（正式通道）"
+            CHANNEL_EN="Stable (Production Channel)"
+            RELEASE_FLAG="--latest"
+          fi
+          echo "RELEASE_FLAG=${RELEASE_FLAG}" >> "${GITHUB_ENV}"
+
+          PREV_TAG="$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)"
+          if [ -n "${PREV_TAG}" ]; then
+            RANGE_ZH="自 \`${PREV_TAG}\` 以来的提交记录"
+            RANGE_EN="Commits since \`${PREV_TAG}\`"
+            CHANGELOG="$(git log --pretty=format:'- %s (%h)' "${PREV_TAG}..${TAG}")"
+          else
+            RANGE_ZH="最近提交记录（首个发布标签）"
+            RANGE_EN="Recent commits (initial release tag)"
+            CHANGELOG="$(git log --pretty=format:'- %s (%h)' -n 30 "${TAG}")"
+          fi
+          if [ -z "${CHANGELOG}" ]; then
+            CHANGELOG="- (no commit entries / 暂无变更记录)"
+          fi
+
+          ARTIFACT_LIST="$(cd dist && ls -1 | sed 's/^/- `/; s/$/`/')"
+
+          NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
+          cat > "${NOTES_FILE}" <<EOF
+          # EchoBox ${TAG}
+
+          ## 中文说明
+
+          - **版本 / 标签**：\`${VERSION}\` (\`${TAG}\`)
+          - **发布通道**：${CHANNEL_ZH}
+          - **变更范围**：${RANGE_ZH}
+
+          ### 变更日志
+
+          ${CHANGELOG}
+
+          ### 构建产物
+
+          ${ARTIFACT_LIST}
+
+          > Android 说明：\`*-debug.apk\` 可直接用于测试安装；\`*-release-unsigned.apk\` 为未签名构建产物（待配置签名 Secret 后切换为正式签名包）。
+
+          ### 校验和验证
+
+          \`\`\`bash
+          sha256sum -c SHA256SUMS.txt
+          \`\`\`
+
+          ---
+
+          ## English Notes
+
+          - **Version / Tag**: \`${VERSION}\` (\`${TAG}\`)
+          - **Release Channel**: ${CHANNEL_EN}
+          - **Range**: ${RANGE_EN}
+
+          ### Changelog
+
+          ${CHANGELOG}
+
+          ### Artifacts
+
+          ${ARTIFACT_LIST}
+
+          > Android note: \`*-debug.apk\` can be installed directly for testing; \`*-release-unsigned.apk\` is unsigned until release signing secrets are configured.
+
+          ### Checksum Verification
+
+          \`\`\`bash
+          sha256sum -c SHA256SUMS.txt
+          \`\`\`
+          EOF
+
+          echo "NOTES_FILE=${NOTES_FILE}" >> "${GITHUB_ENV}"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          gh release create "${TAG}" dist/* \
+            --title "EchoBox ${TAG}" \
+            --notes-file "${NOTES_FILE}" \
+            "${RELEASE_FLAG}"
