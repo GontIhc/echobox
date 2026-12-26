@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -139,5 +140,116 @@ func TestSQLiteStoreConcurrentCreates(t *testing.T) {
 	}
 	if len(notes) != workers {
 		t.Fatalf("len(ListNotes) = %d, want %d", len(notes), workers)
+	}
+}
+
+func TestSQLiteStoreCreateNoteIdempotent(t *testing.T) {
+	ctx := context.Background()
+	s, err := store.OpenSQLite(":memory:", func() time.Time {
+		return time.Date(2026, 12, 8, 8, 0, 0, 0, time.UTC)
+	})
+	if err != nil {
+		t.Fatalf("OpenSQLite(:memory:) failed: %v", err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+
+	const cid = "550e8400-e29b-41d4-a716-446655440000"
+	first, created, err := s.CreateNoteIdempotent(ctx, "幂等灵感", cid)
+	if err != nil {
+		t.Fatalf("first CreateNoteIdempotent failed: %v", err)
+	}
+	if !created {
+		t.Fatalf("first created = false, want true")
+	}
+	if first.ClientID != cid {
+		t.Fatalf("first ClientID = %q, want %q", first.ClientID, cid)
+	}
+
+	replay, created2, err := s.CreateNoteIdempotent(ctx, "不同内容也应幂等返回首条", cid)
+	if err != nil {
+		t.Fatalf("replay CreateNoteIdempotent failed: %v", err)
+	}
+	if created2 {
+		t.Fatalf("replay created = true, want false")
+	}
+	if replay != first {
+		t.Fatalf("replay note = %+v, want %+v", replay, first)
+	}
+
+	// 并发写入相同 client_id 仅应落盘一条记录
+	const workers = 12
+	var wg sync.WaitGroup
+	errCh := make(chan error, workers)
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			got, _, err := s.CreateNoteIdempotent(ctx, "并发幂等", "cid_concurrent_01")
+			if err != nil {
+				errCh <- err
+				return
+			}
+			if got.ClientID != "cid_concurrent_01" {
+				errCh <- fmt.Errorf("unexpected client_id %q", got.ClientID)
+			}
+		}()
+	}
+	wg.Wait()
+	close(errCh)
+	for err := range errCh {
+		t.Fatalf("concurrent idempotent create failed: %v", err)
+	}
+
+	all, err := s.ListNotes(ctx)
+	if err != nil {
+		t.Fatalf("ListNotes failed: %v", err)
+	}
+	if len(all) != 2 {
+		t.Fatalf("len(ListNotes) = %d, want 2", len(all))
+	}
+
+	// 非法 client_id（含首尾空白或超长）应被拒绝
+	for _, bad := range []string{" padded ", "a" + strings.Repeat("b", 128)} {
+		if _, _, err := s.CreateNoteIdempotent(ctx, "valid", bad); !errors.Is(err, store.ErrInvalidClientID) {
+			t.Fatalf("CreateNoteIdempotent(clientID=%q) err = %v, want ErrInvalidClientID", bad, err)
+		}
+	}
+}
+
+func TestSQLiteStoreListNotesUpdatedAfter(t *testing.T) {
+	ctx := context.Background()
+	ticks := []time.Time{
+		time.Date(2026, 12, 8, 8, 0, 0, 0, time.UTC),
+		time.Date(2026, 12, 8, 8, 5, 0, 0, time.UTC),
+		time.Date(2026, 12, 8, 8, 10, 0, 0, time.UTC),
+	}
+	idx := 0
+	s, err := store.OpenSQLite(":memory:", func() time.Time {
+		ts := ticks[idx]
+		if idx+1 < len(ticks) {
+			idx++
+		}
+		return ts
+	})
+	if err != nil {
+		t.Fatalf("OpenSQLite(:memory:) failed: %v", err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+
+	_, _ = s.CreateNote(ctx, "n1")
+	_, _ = s.CreateNote(ctx, "n2")
+	n3, err := s.CreateNote(ctx, "n3")
+	if err != nil {
+		t.Fatalf("CreateNote(n3) failed: %v", err)
+	}
+
+	// 使用非 UTC 时区输入（+08:00 等价于 08:05:00Z）
+	cutoff := time.Date(2026, 12, 8, 16, 5, 0, 0, time.FixedZone("CST", 8*3600))
+	got, err := s.ListNotesUpdatedAfter(ctx, cutoff)
+	if err != nil {
+		t.Fatalf("ListNotesUpdatedAfter failed: %v", err)
+	}
+	if len(got) != 1 || got[0].ID != n3.ID {
+		t.Fatalf("ListNotesUpdatedAfter = %+v, want [%s]", got, n3.ID)
 	}
 }

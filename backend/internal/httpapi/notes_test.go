@@ -235,3 +235,142 @@ func TestContractNotesFixtureGuard(t *testing.T) {
 		t.Fatalf("GET /notes item keys %v != fixture item keys %v", sortedKeys(respItemMap), sortedKeys(fixtureItemMap))
 	}
 }
+
+func TestCreateNoteIdempotent(t *testing.T) {
+	handler := newNotesTestHandler(t, nil)
+
+	body := `{"content":"离线灵感","client_id":"550e8400-e29b-41d4-a716-446655440000"}`
+	req1 := httptest.NewRequest(http.MethodPost, "/notes", strings.NewReader(body))
+	rec1 := httptest.NewRecorder()
+	handler.ServeHTTP(rec1, req1)
+	if rec1.Code != http.StatusCreated {
+		t.Fatalf("first POST /notes status = %d, want %d; body=%s", rec1.Code, http.StatusCreated, rec1.Body.String())
+	}
+	var note1 store.Note
+	if err := json.Unmarshal(rec1.Body.Bytes(), &note1); err != nil {
+		t.Fatalf("unmarshal note1: %v", err)
+	}
+	if note1.ClientID != "550e8400-e29b-41d4-a716-446655440000" {
+		t.Fatalf("note1.ClientID = %q, want uuid", note1.ClientID)
+	}
+
+	req2 := httptest.NewRequest(http.MethodPost, "/notes", strings.NewReader(body))
+	rec2 := httptest.NewRecorder()
+	handler.ServeHTTP(rec2, req2)
+	if rec2.Code != http.StatusOK {
+		t.Fatalf("replay POST /notes status = %d, want %d; body=%s", rec2.Code, http.StatusOK, rec2.Body.String())
+	}
+	var note2 store.Note
+	if err := json.Unmarshal(rec2.Body.Bytes(), &note2); err != nil {
+		t.Fatalf("unmarshal note2: %v", err)
+	}
+	if note2 != note1 {
+		t.Fatalf("replay note = %+v, want %+v", note2, note1)
+	}
+
+	listReq := httptest.NewRequest(http.MethodGet, "/notes", nil)
+	listRec := httptest.NewRecorder()
+	handler.ServeHTTP(listRec, listReq)
+	var listResp httpapi.NotesListResponse
+	if err := json.Unmarshal(listRec.Body.Bytes(), &listResp); err != nil {
+		t.Fatalf("unmarshal listResp: %v", err)
+	}
+	if len(listResp.Items) != 1 {
+		t.Fatalf("len(items) = %d, want 1", len(listResp.Items))
+	}
+
+	badReq := httptest.NewRequest(http.MethodPost, "/notes", strings.NewReader(`{"content":"hi","client_id":" padded "}`))
+	badRec := httptest.NewRecorder()
+	handler.ServeHTTP(badRec, badReq)
+	if badRec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid client_id status = %d, want 400; body=%s", badRec.Code, badRec.Body.String())
+	}
+	errEnv := decodeErrorResponse(t, badRec)
+	if errEnv.Code != httpapi.ErrCodeInvalidArgument {
+		t.Fatalf("error code = %q, want %q", errEnv.Code, httpapi.ErrCodeInvalidArgument)
+	}
+}
+
+func TestListNotesUpdatedAfter(t *testing.T) {
+	ticks := []time.Time{
+		time.Date(2026, 12, 8, 8, 0, 0, 0, time.UTC),
+		time.Date(2026, 12, 8, 8, 5, 0, 0, time.UTC),
+		time.Date(2026, 12, 8, 8, 10, 0, 0, time.UTC),
+	}
+	idx := 0
+	handler := newNotesTestHandler(t, func() time.Time {
+		ts := ticks[idx]
+		if idx+1 < len(ticks) {
+			idx++
+		}
+		return ts
+	})
+
+	for _, c := range []string{"n1", "n2", "n3"} {
+		req := httptest.NewRequest(http.MethodPost, "/notes", strings.NewReader(`{"content":"`+c+`"}`))
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("seed POST /notes (%s) status = %d", c, rec.Code)
+		}
+	}
+
+	// 过滤 updated_after=2026-12-08T08:05:00Z 仅返回 n3
+	req := httptest.NewRequest(http.MethodGet, "/notes?updated_after=2026-12-08T08:05:00Z", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /notes?updated_after status = %d; body=%s", rec.Code, rec.Body.String())
+	}
+	var resp httpapi.NotesListResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal resp: %v", err)
+	}
+	if len(resp.Items) != 1 || resp.Items[0].Content != "n3" {
+		t.Fatalf("filtered items = %+v, want [n3]", resp.Items)
+	}
+
+	// 非法 RFC3339 返回 400 INVALID_ARGUMENT
+	badReq := httptest.NewRequest(http.MethodGet, "/notes?updated_after=not-a-timestamp", nil)
+	badRec := httptest.NewRecorder()
+	handler.ServeHTTP(badRec, badReq)
+	if badRec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid updated_after status = %d, want 400; body=%s", badRec.Code, badRec.Body.String())
+	}
+	errEnv := decodeErrorResponse(t, badRec)
+	if errEnv.Code != httpapi.ErrCodeInvalidArgument {
+		t.Fatalf("error code = %q, want %q", errEnv.Code, httpapi.ErrCodeInvalidArgument)
+	}
+}
+
+func TestContractNotesIdempotentFixtureGuard(t *testing.T) {
+	reqFixtureBytes, err := os.ReadFile(filepath.Join("..", "..", "..", "contracts", "fixtures", "note_create_idempotent_request.json"))
+	if err != nil {
+		t.Fatalf("read note_create_idempotent_request.json: %v", err)
+	}
+	okFixtureBytes, err := os.ReadFile(filepath.Join("..", "..", "..", "contracts", "fixtures", "note_idempotent_ok.json"))
+	if err != nil {
+		t.Fatalf("read note_idempotent_ok.json: %v", err)
+	}
+
+	var okFixtureMap map[string]any
+	if err := json.Unmarshal(okFixtureBytes, &okFixtureMap); err != nil {
+		t.Fatalf("unmarshal note_idempotent_ok.json: %v", err)
+	}
+
+	handler := newNotesTestHandler(t, nil)
+	req := httptest.NewRequest(http.MethodPost, "/notes", bytes.NewReader(reqFixtureBytes))
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("POST /notes status = %d, want 201; body=%s", rec.Code, rec.Body.String())
+	}
+
+	var respMap map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &respMap); err != nil {
+		t.Fatalf("unmarshal POST /notes response: %v", err)
+	}
+	if !reflect.DeepEqual(sortedKeys(respMap), sortedKeys(okFixtureMap)) {
+		t.Fatalf("POST /notes idempotent keys %v != note_idempotent_ok.json keys %v", sortedKeys(respMap), sortedKeys(okFixtureMap))
+	}
+}
