@@ -2,6 +2,7 @@ package com.echobox.app.feature.notes.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,7 +41,7 @@ import com.echobox.app.feature.notes.presentation.CaptureUiState
 
 /**
  * 极速捕捉流主页面（无状态 Composable）：
- * 仅接收不可变 CaptureUiState 与事件回调，不直接持有网络或数据库依赖。
+ * 使用单一根 LazyColumn 保证小屏或键盘弹起时所有内容均可流畅滚动。
  */
 @Composable
 fun CaptureScreen(
@@ -54,222 +55,232 @@ fun CaptureScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = colors.background,
     ) { innerPadding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(EchoBoxSpacing.xl),
+                .testTag("capture_list"),
+            contentPadding = PaddingValues(EchoBoxSpacing.xl),
             verticalArrangement = Arrangement.spacedBy(EchoBoxSpacing.md),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.capture_title),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = colors.labelPrimary,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = stringResource(R.string.capture_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.labelSecondary,
-                    )
-                }
-                TextButton(onClick = onOpenDiagnostics) {
-                    Text(text = stringResource(R.string.capture_action_diagnostics))
+            item(key = "header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.capture_title),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = colors.labelPrimary,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = stringResource(R.string.capture_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.labelSecondary,
+                        )
+                    }
+                    TextButton(onClick = onOpenDiagnostics) {
+                        Text(text = stringResource(R.string.capture_action_diagnostics))
+                    }
                 }
             }
 
-            ElevatedCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.elevatedCardColors(containerColor = colors.surface),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(EchoBoxSpacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(EchoBoxSpacing.sm),
+            item(key = "composer") {
+                ElevatedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.elevatedCardColors(containerColor = colors.surface),
                 ) {
-                    OutlinedTextField(
-                        value = uiState.draft,
-                        onValueChange = { onIntent(CaptureUiIntent.DraftChanged(it)) },
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("capture_draft_input"),
-                        placeholder = {
-                            Text(text = stringResource(R.string.capture_input_placeholder))
-                        },
-                        minLines = 2,
-                        maxLines = 5,
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(EchoBoxSpacing.sm),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .padding(EchoBoxSpacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(EchoBoxSpacing.sm),
                     ) {
-                        Button(
-                            onClick = { onIntent(CaptureUiIntent.SubmitCapture) },
-                            enabled = uiState.draft.isNotBlank(),
-                            shape = MaterialTheme.shapes.medium,
+                        OutlinedTextField(
+                            value = uiState.draft,
+                            onValueChange = { onIntent(CaptureUiIntent.DraftChanged(it)) },
                             modifier = Modifier
-                                .weight(1f)
-                                .testTag("capture_save_button"),
+                                .fillMaxWidth()
+                                .testTag("capture_draft_input"),
+                            placeholder = {
+                                Text(text = stringResource(R.string.capture_input_placeholder))
+                            },
+                            minLines = 2,
+                            maxLines = 5,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(EchoBoxSpacing.sm),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(text = stringResource(R.string.capture_action_save))
-                        }
-                        OutlinedButton(
-                            onClick = { onIntent(CaptureUiIntent.SyncNow) },
-                            enabled = !uiState.isSyncing,
-                            shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier.testTag("capture_sync_button"),
-                        ) {
-                            if (uiState.isSyncing) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier
-                                        .size(16.dp)
-                                        .padding(end = EchoBoxSpacing.xs),
-                                    strokeWidth = 2.dp,
-                                )
-                                Text(text = stringResource(R.string.capture_action_syncing))
-                            } else {
-                                Text(text = stringResource(R.string.capture_action_sync))
+                            Button(
+                                onClick = { onIntent(CaptureUiIntent.SubmitCapture) },
+                                enabled = uiState.draft.isNotBlank(),
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("capture_save_button"),
+                            ) {
+                                Text(text = stringResource(R.string.capture_action_save))
+                            }
+                            OutlinedButton(
+                                onClick = { onIntent(CaptureUiIntent.SyncNow) },
+                                enabled = !uiState.isSyncing,
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier.testTag("capture_sync_button"),
+                            ) {
+                                if (uiState.isSyncing) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .padding(end = EchoBoxSpacing.xs),
+                                        strokeWidth = 2.dp,
+                                    )
+                                    Text(text = stringResource(R.string.capture_action_syncing))
+                                } else {
+                                    Text(text = stringResource(R.string.capture_action_sync))
+                                }
                             }
                         }
                     }
                 }
             }
 
-            OutlinedTextField(
-                value = uiState.searchQuery,
-                onValueChange = { onIntent(CaptureUiIntent.SearchQueryChanged(it)) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("capture_search_input"),
-                singleLine = true,
-                placeholder = {
-                    Text(text = stringResource(R.string.capture_search_placeholder))
-                },
-                trailingIcon = {
-                    if (uiState.searchQuery.isNotEmpty()) {
-                        TextButton(
-                            onClick = { onIntent(CaptureUiIntent.SearchQueryChanged("")) },
-                            modifier = Modifier.testTag("capture_clear_search_button"),
-                        ) {
-                            Text(text = stringResource(R.string.capture_action_clear_search))
+            item(key = "search") {
+                OutlinedTextField(
+                    value = uiState.searchQuery,
+                    onValueChange = { onIntent(CaptureUiIntent.SearchQueryChanged(it)) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("capture_search_input"),
+                    singleLine = true,
+                    placeholder = {
+                        Text(text = stringResource(R.string.capture_search_placeholder))
+                    },
+                    trailingIcon = {
+                        if (uiState.searchQuery.isNotEmpty()) {
+                            TextButton(
+                                onClick = { onIntent(CaptureUiIntent.SearchQueryChanged("")) },
+                                modifier = Modifier.testTag("capture_clear_search_button"),
+                            ) {
+                                Text(text = stringResource(R.string.capture_action_clear_search))
+                            }
                         }
-                    }
-                },
-            )
+                    },
+                )
+            }
 
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(EchoBoxSpacing.sm),
-            ) {
-                item {
-                    FilterChip(
-                        selected = uiState.selectedStatus == NoteStatus.INBOX,
-                        onClick = { onIntent(CaptureUiIntent.StatusFilterChanged(NoteStatus.INBOX)) },
-                        label = { Text(text = stringResource(R.string.capture_filter_inbox)) },
-                        modifier = Modifier.testTag("capture_filter_inbox"),
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = uiState.selectedStatus == NoteStatus.ARCHIVED,
-                        onClick = { onIntent(CaptureUiIntent.StatusFilterChanged(NoteStatus.ARCHIVED)) },
-                        label = { Text(text = stringResource(R.string.capture_filter_archived)) },
-                        modifier = Modifier.testTag("capture_filter_archived"),
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = uiState.selectedStatus == null,
-                        onClick = { onIntent(CaptureUiIntent.StatusFilterChanged(null)) },
-                        label = { Text(text = stringResource(R.string.capture_filter_all)) },
-                        modifier = Modifier.testTag("capture_filter_all"),
-                    )
-                }
-                uiState.selectedTag?.let { activeTag ->
+            item(key = "filters") {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(EchoBoxSpacing.sm),
+                ) {
                     item {
                         FilterChip(
-                            selected = true,
-                            onClick = { onIntent(CaptureUiIntent.TagFilterChanged(null)) },
-                            label = {
-                                Text(text = stringResource(R.string.capture_filter_active_tag, activeTag))
-                            },
-                            modifier = Modifier.testTag("capture_active_tag_chip"),
+                            selected = uiState.selectedStatus == NoteStatus.INBOX,
+                            onClick = { onIntent(CaptureUiIntent.StatusFilterChanged(NoteStatus.INBOX)) },
+                            label = { Text(text = stringResource(R.string.capture_filter_inbox)) },
+                            modifier = Modifier.testTag("capture_filter_inbox"),
                         )
+                    }
+                    item {
+                        FilterChip(
+                            selected = uiState.selectedStatus == NoteStatus.ARCHIVED,
+                            onClick = { onIntent(CaptureUiIntent.StatusFilterChanged(NoteStatus.ARCHIVED)) },
+                            label = { Text(text = stringResource(R.string.capture_filter_archived)) },
+                            modifier = Modifier.testTag("capture_filter_archived"),
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = uiState.selectedStatus == null,
+                            onClick = { onIntent(CaptureUiIntent.StatusFilterChanged(null)) },
+                            label = { Text(text = stringResource(R.string.capture_filter_all)) },
+                            modifier = Modifier.testTag("capture_filter_all"),
+                        )
+                    }
+                    uiState.selectedTag?.let { activeTag ->
+                        item {
+                            FilterChip(
+                                selected = true,
+                                onClick = { onIntent(CaptureUiIntent.TagFilterChanged(null)) },
+                                label = {
+                                    Text(text = stringResource(R.string.capture_filter_active_tag, activeTag))
+                                },
+                                modifier = Modifier.testTag("capture_active_tag_chip"),
+                            )
+                        }
                     }
                 }
             }
 
             uiState.lastSyncError?.let { errorMessage ->
-                Surface(
-                    color = colors.errorContainer,
-                    contentColor = colors.onErrorContainer,
-                    shape = MaterialTheme.shapes.small,
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = EchoBoxSpacing.md, vertical = EchoBoxSpacing.sm),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                item(key = "error") {
+                    Surface(
+                        color = colors.errorContainer,
+                        contentColor = colors.onErrorContainer,
+                        shape = MaterialTheme.shapes.small,
                     ) {
-                        Text(
-                            text = stringResource(R.string.capture_sync_error_prefix, errorMessage),
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(
-                            onClick = { onIntent(CaptureUiIntent.DismissError) },
-                            modifier = Modifier.testTag("capture_dismiss_error_button"),
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = EchoBoxSpacing.md, vertical = EchoBoxSpacing.sm),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(text = stringResource(R.string.capture_action_dismiss))
+                            Text(
+                                text = stringResource(R.string.capture_sync_error_prefix, errorMessage),
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(
+                                onClick = { onIntent(CaptureUiIntent.DismissError) },
+                                modifier = Modifier.testTag("capture_dismiss_error_button"),
+                            ) {
+                                Text(text = stringResource(R.string.capture_action_dismiss))
+                            }
                         }
                     }
                 }
             }
 
             uiState.lastSyncSummary?.let { summary ->
-                Text(
-                    text = stringResource(
-                        R.string.capture_sync_summary,
-                        summary.pushedCount,
-                        summary.failedCount,
-                        summary.pulledCount,
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.labelSecondary,
-                )
+                item(key = "summary") {
+                    Text(
+                        text = stringResource(
+                            R.string.capture_sync_summary,
+                            summary.pushedCount,
+                            summary.failedCount,
+                            summary.pulledCount,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.labelSecondary,
+                    )
+                }
             }
 
             if (uiState.visibleNotes.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.capture_empty_state),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.labelSecondary,
-                    modifier = Modifier.padding(vertical = EchoBoxSpacing.lg),
-                )
+                item(key = "empty") {
+                    Text(
+                        text = stringResource(R.string.capture_empty_state),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.labelSecondary,
+                        modifier = Modifier.padding(vertical = EchoBoxSpacing.lg),
+                    )
+                }
             } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(EchoBoxSpacing.sm),
-                ) {
-                    items(items = uiState.visibleNotes, key = { it.id }) { note ->
-                        NoteCard(
-                            note = note,
-                            onTagClick = { tag -> onIntent(CaptureUiIntent.TagFilterChanged(tag)) },
-                            onRetry = { onIntent(CaptureUiIntent.RetryNote(note.id)) },
-                            onTogglePin = { onIntent(CaptureUiIntent.TogglePin(note)) },
-                            onToggleArchive = { onIntent(CaptureUiIntent.ToggleArchive(note)) },
-                        )
-                    }
+                items(items = uiState.visibleNotes, key = { it.id }) { note ->
+                    NoteCard(
+                        note = note,
+                        onTagClick = { tag -> onIntent(CaptureUiIntent.TagFilterChanged(tag)) },
+                        onRetry = { onIntent(CaptureUiIntent.RetryNote(note.id)) },
+                        onTogglePin = { onIntent(CaptureUiIntent.TogglePin(note)) },
+                        onToggleArchive = { onIntent(CaptureUiIntent.ToggleArchive(note)) },
+                    )
                 }
             }
         }

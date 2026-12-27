@@ -4,10 +4,12 @@ import android.content.Context
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.echobox.app.R
@@ -29,7 +31,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "w411dp-h915dp")
 class CaptureScreenUiTest {
     @get:Rule
     val composeRule = createComposeRule()
@@ -78,6 +80,7 @@ class CaptureScreenUiTest {
 
         composeRule.onNodeWithTag("capture_draft_input").performTextInput("离线灵感测试")
         composeRule.onNodeWithTag("capture_save_button").performClick()
+        composeRule.waitForIdle()
 
         val pendingLabel = ApplicationProvider.getApplicationContext<Context>()
             .getString(R.string.capture_sync_status_pending)
@@ -155,17 +158,23 @@ class CaptureScreenUiTest {
 
         composeRule.onNodeWithText("FTS5 收件箱灵感").assertIsDisplayed()
         composeRule.onNodeWithText("#sqlite").performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("capture_active_tag_chip").assertIsDisplayed()
         composeRule.onNodeWithTag("capture_active_tag_chip").performClick()
+        composeRule.waitForIdle()
         assertEquals(null, stateFlow.value.selectedTag)
 
         composeRule.onNodeWithTag("capture_search_input").performTextInput("不存在的词")
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("capture_clear_search_button").performClick()
+        composeRule.waitForIdle()
         assertEquals("", stateFlow.value.searchQuery)
 
         composeRule.onNodeWithTag("capture_filter_archived").performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("已归档旧笔记").assertIsDisplayed()
         composeRule.onNodeWithTag("capture_filter_all").performClick()
+        composeRule.waitForIdle()
         assertEquals(2, stateFlow.value.visibleNotes.size)
     }
 
@@ -204,8 +213,11 @@ class CaptureScreenUiTest {
             }
         }
 
+        composeRule.onNodeWithTag("capture_list")
+            .performScrollToNode(hasTestTag("capture_retry_button_local_failed"))
         composeRule.onNodeWithTag("capture_retry_button_local_failed").performClick()
         composeRule.onNodeWithTag("capture_dismiss_error_button").performClick()
+        composeRule.waitForIdle()
 
         assertTrue(receivedIntents.contains(CaptureUiIntent.RetryNote("local_failed")))
         assertTrue(receivedIntents.contains(CaptureUiIntent.DismissError))
