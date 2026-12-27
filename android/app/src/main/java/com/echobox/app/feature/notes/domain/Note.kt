@@ -11,4 +11,7 @@ data class Note(
     val clientId: String? = null,
     val syncStatus: SyncStatus = SyncStatus.SYNCED,
     val lastSyncError: String? = null,
+    val status: NoteStatus = NoteStatus.INBOX,
+    val pinned: Boolean = false,
+    val tags: List<String> = emptyList(),
 )

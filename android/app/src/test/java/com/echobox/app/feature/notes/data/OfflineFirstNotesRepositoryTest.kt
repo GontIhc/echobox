@@ -3,6 +3,7 @@ package com.echobox.app.feature.notes.data
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.echobox.app.core.database.EchoBoxDatabase
+import com.echobox.app.feature.notes.domain.NoteStatus
 import com.echobox.app.feature.notes.domain.SyncStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -152,12 +153,70 @@ class OfflineFirstNotesRepositoryTest {
         assertEquals(listOf("note_remote_02", "note_existing"), noteDao.listAll().map { it.id })
     }
 
+    @Test
+    fun `updateNote persists metadata locally and forwards patch for synced notes`() = runBlocking {
+        noteDao.upsert(
+            NoteEntity(
+                id = "note_srv",
+                content = "待置顶",
+                createdAt = "2026-12-09T08:00:00Z",
+                updatedAt = "2026-12-09T08:00:00Z",
+                syncStatus = SyncStatus.SYNCED.name,
+            ),
+        )
+        val fakeRemote = FakeRemote()
+        val repo = OfflineFirstNotesRepository(
+            noteDao = noteDao,
+            outboxDao = outboxDao,
+            remote = fakeRemote,
+            clock = { "2026-12-09T08:10:00Z" },
+            ioDispatcher = Dispatchers.Unconfined,
+        )
+
+        val updated = repo.updateNote(
+            noteId = "note_srv",
+            status = NoteStatus.ARCHIVED,
+            pinned = true,
+            tags = listOf(" sqlite ", "fts5"),
+        ).getOrThrow()
+
+        assertEquals(NoteStatus.ARCHIVED, updated.status)
+        assertTrue(updated.pinned)
+        assertEquals(listOf("sqlite", "fts5"), updated.tags)
+        assertEquals(listOf("note_srv"), fakeRemote.patchedIds)
+    }
+
+    @Test
+    fun `searchNotes falls back locally when remote search fails and rejects overlong query`() = runBlocking {
+        noteDao.upsert(
+            NoteEntity(
+                id = "note_local",
+                content = "灵匣本地全文检索兜底",
+                createdAt = "2026-12-09T08:00:00Z",
+                updatedAt = "2026-12-09T08:00:00Z",
+                tagsJson = encodeTagsJson(listOf("fts5")),
+            ),
+        )
+        val repo = OfflineFirstNotesRepository(
+            noteDao = noteDao,
+            outboxDao = outboxDao,
+            remote = FakeRemote(searchResult = Result.failure(IOException("offline"))),
+            ioDispatcher = Dispatchers.Unconfined,
+        )
+
+        val hits = repo.searchNotes("灵匣").getOrThrow()
+        assertEquals(listOf("note_local"), hits.map { it.id })
+        assertTrue(repo.searchNotes("a".repeat(513)).isFailure)
+    }
+
     private class FakeRemote(
         private val createResults: ArrayDeque<Result<NoteDto>> = ArrayDeque(),
         private val pulledNotes: List<NoteDto> = emptyList(),
+        private val searchResult: Result<List<NoteDto>> = Result.success(emptyList()),
     ) : NotesRemoteDataSource {
         val pushedClientIds = mutableListOf<String?>()
         val requestedCursors = mutableListOf<String?>()
+        val patchedIds = mutableListOf<String>()
 
         override suspend fun createNote(content: String, clientId: String?): Result<NoteDto> {
             pushedClientIds.add(clientId)
@@ -179,6 +238,25 @@ class OfflineFirstNotesRepositoryTest {
         override suspend fun listNotes(updatedAfter: String?): Result<List<NoteDto>> {
             requestedCursors.add(updatedAfter)
             return Result.success(pulledNotes)
+        }
+
+        override suspend fun updateNote(id: String, request: UpdateNoteRequestDto): Result<NoteDto> {
+            patchedIds.add(id)
+            return Result.success(
+                NoteDto(
+                    id = id,
+                    content = "待置顶",
+                    status = request.status ?: NoteStatus.INBOX.name,
+                    pinned = request.pinned ?: false,
+                    tags = request.tags ?: emptyList(),
+                    createdAt = "2026-12-09T08:00:00Z",
+                    updatedAt = "2026-12-09T08:10:00Z",
+                ),
+            )
+        }
+
+        override suspend fun searchNotes(query: String, status: String?, tag: String?): Result<List<NoteDto>> {
+            return searchResult
         }
     }
 }

@@ -1,6 +1,8 @@
 package com.echobox.app.feature.notes.presentation
 
 import com.echobox.app.feature.notes.domain.Note
+import com.echobox.app.feature.notes.domain.NoteSearchFilter
+import com.echobox.app.feature.notes.domain.NoteStatus
 import com.echobox.app.feature.notes.domain.NotesRepository
 import com.echobox.app.feature.notes.domain.SyncStatus
 import com.echobox.app.feature.notes.domain.SyncSummary
@@ -83,6 +85,31 @@ class CaptureViewModelTest {
         assertEquals(1, repo.syncCalls)
     }
 
+    @Test
+    fun `search filter, pin, and archive update visibleNotes`() = runTest(testDispatcher) {
+        val repo = FakeNotesRepository()
+        val viewModel = CaptureViewModel(repository = repo, autoSync = false)
+
+        viewModel.onIntent(CaptureUiIntent.DraftChanged("FTS5 检索笔记"))
+        viewModel.onIntent(CaptureUiIntent.SubmitCapture)
+        advanceUntilIdle()
+
+        val note = viewModel.uiState.value.notes.first()
+        viewModel.onIntent(CaptureUiIntent.SearchQueryChanged("FTS5"))
+        assertEquals(1, viewModel.uiState.value.visibleNotes.size)
+
+        viewModel.onIntent(CaptureUiIntent.TogglePin(note))
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.notes.first().pinned)
+
+        viewModel.onIntent(CaptureUiIntent.ToggleArchive(viewModel.uiState.value.notes.first()))
+        advanceUntilIdle()
+        assertEquals(0, viewModel.uiState.value.visibleNotes.size)
+
+        viewModel.onIntent(CaptureUiIntent.StatusFilterChanged(NoteStatus.ARCHIVED))
+        assertEquals(1, viewModel.uiState.value.visibleNotes.size)
+    }
+
     private class FakeNotesRepository(
         var nextSyncResult: Result<SyncSummary> = Result.success(
             SyncSummary(pushedCount = 1, failedCount = 0, pulledCount = 0),
@@ -113,6 +140,36 @@ class CaptureViewModelTest {
             retriedNoteIds.add(noteId)
             return Result.success(Unit)
         }
+
+        override suspend fun updateNote(
+            noteId: String,
+            status: NoteStatus?,
+            pinned: Boolean?,
+            tags: List<String>?,
+        ): Result<Note> {
+            var updated: Note? = null
+            notesFlow.value = notesFlow.value.map { current ->
+                if (current.id == noteId) {
+                    current.copy(
+                        status = status ?: current.status,
+                        pinned = pinned ?: current.pinned,
+                        tags = tags ?: current.tags,
+                    ).also { updated = it }
+                } else {
+                    current
+                }
+            }
+            return updated?.let { Result.success(it) }
+                ?: Result.failure(IllegalArgumentException("Note not found: $noteId"))
+        }
+
+        override suspend fun searchNotes(
+            query: String,
+            status: NoteStatus?,
+            tag: String?,
+        ): Result<List<Note>> = Result.success(
+            NoteSearchFilter.filterAndSortNotes(notesFlow.value, query, status, tag),
+        )
 
         override suspend fun syncPendingAndPull(): Result<SyncSummary> {
             syncCalls++

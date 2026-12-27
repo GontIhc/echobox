@@ -3,6 +3,9 @@ package com.echobox.app.feature.notes.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.echobox.app.feature.notes.domain.Note
+import com.echobox.app.feature.notes.domain.NoteSearchFilter
+import com.echobox.app.feature.notes.domain.NoteStatus
 import com.echobox.app.feature.notes.domain.NotesRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -27,7 +30,9 @@ class CaptureViewModel(
     init {
         viewModelScope.launch {
             repository.observeNotes().collect { items ->
-                _uiState.update { it.copy(notes = items) }
+                _uiState.update { state ->
+                    state.withFilteredNotes(notes = items)
+                }
             }
         }
         if (autoSync) {
@@ -41,8 +46,22 @@ class CaptureViewModel(
                 _uiState.update { it.copy(draft = intent.text) }
             }
 
+            is CaptureUiIntent.SearchQueryChanged -> {
+                _uiState.update { state ->
+                    state.withFilteredNotes(searchQuery = intent.query)
+                }
+            }
+
+            is CaptureUiIntent.StatusFilterChanged -> {
+                _uiState.update { state ->
+                    state.withFilteredNotes(selectedStatus = intent.status)
+                }
+            }
+
             CaptureUiIntent.SubmitCapture -> submitCapture()
             is CaptureUiIntent.RetryNote -> retryNote(intent.noteId)
+            is CaptureUiIntent.TogglePin -> togglePin(intent.note)
+            is CaptureUiIntent.ToggleArchive -> toggleArchive(intent.note)
             CaptureUiIntent.SyncNow -> triggerSync()
             CaptureUiIntent.DismissError -> {
                 _uiState.update { it.copy(lastSyncError = null) }
@@ -89,6 +108,37 @@ class CaptureViewModel(
         }
     }
 
+    private fun togglePin(note: Note) {
+        viewModelScope.launch {
+            val result = try {
+                repository.updateNote(noteId = note.id, pinned = !note.pinned)
+            } catch (e: CancellationException) {
+                throw e
+            }
+            result.onFailure { err ->
+                _uiState.update {
+                    it.copy(lastSyncError = err.message ?: err::class.simpleName ?: "update failed")
+                }
+            }
+        }
+    }
+
+    private fun toggleArchive(note: Note) {
+        val nextStatus = if (note.status == NoteStatus.ARCHIVED) NoteStatus.INBOX else NoteStatus.ARCHIVED
+        viewModelScope.launch {
+            val result = try {
+                repository.updateNote(noteId = note.id, status = nextStatus)
+            } catch (e: CancellationException) {
+                throw e
+            }
+            result.onFailure { err ->
+                _uiState.update {
+                    it.copy(lastSyncError = err.message ?: err::class.simpleName ?: "update failed")
+                }
+            }
+        }
+    }
+
     private fun triggerSync() {
         syncJob?.cancel()
         syncJob = viewModelScope.launch {
@@ -116,6 +166,21 @@ class CaptureViewModel(
             }
         }
     }
+
+    private fun CaptureUiState.withFilteredNotes(
+        notes: List<Note> = this.notes,
+        searchQuery: String = this.searchQuery,
+        selectedStatus: NoteStatus? = this.selectedStatus,
+    ): CaptureUiState = copy(
+        notes = notes,
+        searchQuery = searchQuery,
+        selectedStatus = selectedStatus,
+        visibleNotes = NoteSearchFilter.filterAndSortNotes(
+            notes = notes,
+            query = searchQuery,
+            status = selectedStatus,
+        ),
+    )
 
     companion object {
         fun factory(

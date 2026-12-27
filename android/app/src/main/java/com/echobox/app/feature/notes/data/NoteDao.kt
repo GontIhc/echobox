@@ -10,10 +10,10 @@ interface NoteDao {
     @Upsert
     suspend fun upsert(note: NoteEntity)
 
-    @Query("SELECT * FROM notes ORDER BY created_at DESC, rowid DESC")
+    @Query("SELECT * FROM notes ORDER BY pinned DESC, created_at DESC, rowid DESC")
     suspend fun listAll(): List<NoteEntity>
 
-    @Query("SELECT * FROM notes ORDER BY created_at DESC, rowid DESC")
+    @Query("SELECT * FROM notes ORDER BY pinned DESC, created_at DESC, rowid DESC")
     fun observeAll(): Flow<List<NoteEntity>>
 
     @Query("SELECT * FROM notes WHERE id = :id LIMIT 1")
@@ -27,6 +27,17 @@ interface NoteDao {
 
     @Query("UPDATE notes SET sync_status = :status, last_sync_error = :lastError WHERE id = :id")
     suspend fun updateSyncStatus(id: String, status: String, lastError: String?): Int
+
+    @Query(
+        "UPDATE notes SET status = :status, pinned = :pinned, tags_json = :tagsJson, updated_at = :updatedAt WHERE id = :id",
+    )
+    suspend fun updateMetadata(
+        id: String,
+        status: String,
+        pinned: Boolean,
+        tagsJson: String,
+        updatedAt: String,
+    ): Int
 
     @Query("DELETE FROM notes WHERE id = :id")
     suspend fun deleteById(id: String): Int

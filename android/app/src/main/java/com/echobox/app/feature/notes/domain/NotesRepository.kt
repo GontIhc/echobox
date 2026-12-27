@@ -21,5 +21,18 @@ interface NotesRepository {
 
     suspend fun retryNote(noteId: String): Result<Unit>
 
+    suspend fun updateNote(
+        noteId: String,
+        status: NoteStatus? = null,
+        pinned: Boolean? = null,
+        tags: List<String>? = null,
+    ): Result<Note>
+
+    suspend fun searchNotes(
+        query: String,
+        status: NoteStatus? = null,
+        tag: String? = null,
+    ): Result<List<Note>>
+
     suspend fun syncPendingAndPull(): Result<SyncSummary>
 }

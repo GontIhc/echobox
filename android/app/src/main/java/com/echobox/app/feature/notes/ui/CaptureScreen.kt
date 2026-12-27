@@ -8,11 +8,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -30,6 +32,7 @@ import com.echobox.app.R
 import com.echobox.app.core.designsystem.EchoBoxSpacing
 import com.echobox.app.core.designsystem.EchoBoxTheme
 import com.echobox.app.feature.notes.domain.Note
+import com.echobox.app.feature.notes.domain.NoteStatus
 import com.echobox.app.feature.notes.domain.SyncStatus
 import com.echobox.app.feature.notes.presentation.CaptureUiIntent
 import com.echobox.app.feature.notes.presentation.CaptureUiState
@@ -135,6 +138,37 @@ fun CaptureScreen(
                 }
             }
 
+            OutlinedTextField(
+                value = uiState.searchQuery,
+                onValueChange = { onIntent(CaptureUiIntent.SearchQueryChanged(it)) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                placeholder = {
+                    Text(text = stringResource(R.string.capture_search_placeholder))
+                },
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(EchoBoxSpacing.sm),
+            ) {
+                FilterChip(
+                    selected = uiState.selectedStatus == NoteStatus.INBOX,
+                    onClick = { onIntent(CaptureUiIntent.StatusFilterChanged(NoteStatus.INBOX)) },
+                    label = { Text(text = stringResource(R.string.capture_filter_inbox)) },
+                )
+                FilterChip(
+                    selected = uiState.selectedStatus == NoteStatus.ARCHIVED,
+                    onClick = { onIntent(CaptureUiIntent.StatusFilterChanged(NoteStatus.ARCHIVED)) },
+                    label = { Text(text = stringResource(R.string.capture_filter_archived)) },
+                )
+                FilterChip(
+                    selected = uiState.selectedStatus == null,
+                    onClick = { onIntent(CaptureUiIntent.StatusFilterChanged(null)) },
+                    label = { Text(text = stringResource(R.string.capture_filter_all)) },
+                )
+            }
+
             uiState.lastSyncError?.let { errorMessage ->
                 Surface(
                     color = colors.errorContainer,
@@ -173,7 +207,7 @@ fun CaptureScreen(
                 )
             }
 
-            if (uiState.notes.isEmpty()) {
+            if (uiState.visibleNotes.isEmpty()) {
                 Text(
                     text = stringResource(R.string.capture_empty_state),
                     style = MaterialTheme.typography.bodyMedium,
@@ -185,10 +219,12 @@ fun CaptureScreen(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(EchoBoxSpacing.sm),
                 ) {
-                    items(items = uiState.notes, key = { it.id }) { note ->
+                    items(items = uiState.visibleNotes, key = { it.id }) { note ->
                         NoteCard(
                             note = note,
                             onRetry = { onIntent(CaptureUiIntent.RetryNote(note.id)) },
+                            onTogglePin = { onIntent(CaptureUiIntent.TogglePin(note)) },
+                            onToggleArchive = { onIntent(CaptureUiIntent.ToggleArchive(note)) },
                         )
                     }
                 }
@@ -201,6 +237,8 @@ fun CaptureScreen(
 private fun NoteCard(
     note: Note,
     onRetry: () -> Unit,
+    onTogglePin: () -> Unit,
+    onToggleArchive: () -> Unit,
 ) {
     val colors = EchoBoxTheme.colors
     ElevatedCard(
@@ -231,6 +269,50 @@ private fun NoteCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.labelPrimary,
             )
+            if (note.tags.isNotEmpty()) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(EchoBoxSpacing.xs)) {
+                    items(items = note.tags, key = { it }) { tag ->
+                        Surface(
+                            color = colors.background,
+                            contentColor = colors.labelSecondary,
+                            shape = MaterialTheme.shapes.small,
+                        ) {
+                            Text(
+                                text = "#$tag",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(
+                                    horizontal = EchoBoxSpacing.sm,
+                                    vertical = EchoBoxSpacing.xs,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onTogglePin) {
+                    Text(
+                        text = stringResource(
+                            if (note.pinned) R.string.capture_action_unpin else R.string.capture_action_pin,
+                        ),
+                    )
+                }
+                TextButton(onClick = onToggleArchive) {
+                    Text(
+                        text = stringResource(
+                            if (note.status == NoteStatus.ARCHIVED) {
+                                R.string.capture_action_restore
+                            } else {
+                                R.string.capture_action_archive
+                            },
+                        ),
+                    )
+                }
+            }
             if (note.syncStatus == SyncStatus.FAILED) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

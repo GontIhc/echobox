@@ -29,4 +29,12 @@
     <string name="capture_sync_error_prefix">同步异常：%1$s</string>
     <string name="capture_sync_summary">最近同步：推送 %1$d · 失败 %2$d · 拉取 %3$d</string>
     <string name="action_back_to_capture">返回灵感流</string>
+    <string name="capture_search_placeholder">搜索灵感或标签…</string>
+    <string name="capture_filter_inbox">收件箱</string>
+    <string name="capture_filter_archived">已归档</string>
+    <string name="capture_filter_all">全部</string>
+    <string name="capture_action_pin">置顶</string>
+    <string name="capture_action_unpin">取消置顶</string>
+    <string name="capture_action_archive">归档</string>
+    <string name="capture_action_restore">移回收件箱</string>
 </resources>

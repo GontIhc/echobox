@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.echobox.app.core.database.EchoBoxDatabase
 import com.echobox.app.feature.notes.domain.Note
+import com.echobox.app.feature.notes.domain.NoteStatus
 import com.echobox.app.feature.notes.domain.SyncStatus
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -141,6 +142,9 @@ class NoteDaoTest {
             clientId = "cid_01",
             syncStatus = SyncStatus.FAILED,
             lastSyncError = "timeout",
+            status = NoteStatus.ARCHIVED,
+            pinned = true,
+            tags = listOf("sqlite", "fts5"),
         )
 
         val entity = domain.toEntity()
@@ -151,7 +155,48 @@ class NoteDaoTest {
         assertEquals(domain.clientId, entity.clientId)
         assertEquals(domain.syncStatus.name, entity.syncStatus)
         assertEquals(domain.lastSyncError, entity.lastSyncError)
+        assertEquals(domain.status.name, entity.status)
+        assertEquals(domain.pinned, entity.pinned)
+        assertEquals(encodeTagsJson(domain.tags), entity.tagsJson)
         assertEquals(domain, entity.toDomain())
+    }
+
+    @Test
+    fun `noteDao orders pinned notes first and updates metadata`() = runBlocking {
+        val olderPinned = NoteEntity(
+            id = "note_pinned",
+            content = "置顶旧笔记",
+            createdAt = "2026-12-08T07:00:00Z",
+            updatedAt = "2026-12-08T07:00:00Z",
+            pinned = true,
+        )
+        val newerNormal = NoteEntity(
+            id = "note_normal",
+            content = "普通新笔记",
+            createdAt = "2026-12-08T09:00:00Z",
+            updatedAt = "2026-12-08T09:00:00Z",
+            pinned = false,
+        )
+        dao.upsert(newerNormal)
+        dao.upsert(olderPinned)
+
+        assertEquals(listOf("note_pinned", "note_normal"), dao.listAll().map { it.id })
+
+        assertEquals(
+            1,
+            dao.updateMetadata(
+                id = "note_normal",
+                status = NoteStatus.ARCHIVED.name,
+                pinned = true,
+                tagsJson = encodeTagsJson(listOf("archive")),
+                updatedAt = "2026-12-08T10:00:00Z",
+            ),
+        )
+        val updated = dao.findById("note_normal")?.toDomain()
+        assertEquals(NoteStatus.ARCHIVED, updated?.status)
+        assertEquals(true, updated?.pinned)
+        assertEquals(listOf("archive"), updated?.tags)
+        assertEquals(listOf("note_normal", "note_pinned"), dao.listAll().map { it.id })
     }
 
     @Test

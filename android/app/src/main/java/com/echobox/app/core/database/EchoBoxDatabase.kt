@@ -13,7 +13,7 @@ import com.echobox.app.feature.notes.data.OutboxEntity
 
 @Database(
     entities = [NoteEntity::class, OutboxEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class EchoBoxDatabase : RoomDatabase() {
@@ -52,6 +52,14 @@ abstract class EchoBoxDatabase : RoomDatabase() {
                 .allowMainThreadQueries()
                 .build()
 
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE notes ADD COLUMN status TEXT NOT NULL DEFAULT 'INBOX'")
+                db.execSQL("ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE notes ADD COLUMN tags_json TEXT NOT NULL DEFAULT '[]'")
+            }
+        }
+
         @Volatile
         private var instance: EchoBoxDatabase? = null
 
@@ -62,7 +70,7 @@ abstract class EchoBoxDatabase : RoomDatabase() {
 
         fun create(context: Context, dbName: String = "echobox.db"): EchoBoxDatabase =
             Room.databaseBuilder(context.applicationContext, EchoBoxDatabase::class.java, dbName)
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

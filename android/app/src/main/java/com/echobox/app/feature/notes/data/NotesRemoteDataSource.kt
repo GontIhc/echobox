@@ -19,6 +19,14 @@ interface NotesRemoteDataSource {
     suspend fun createNote(content: String, clientId: String?): Result<NoteDto>
 
     suspend fun listNotes(updatedAfter: String?): Result<List<NoteDto>>
+
+    suspend fun updateNote(id: String, request: UpdateNoteRequestDto): Result<NoteDto>
+
+    suspend fun searchNotes(
+        query: String,
+        status: String? = null,
+        tag: String? = null,
+    ): Result<List<NoteDto>>
 }
 
 @OptIn(ExperimentalSerializationApi::class)
@@ -60,6 +68,45 @@ class HttpNotesRemoteDataSource(
                 json.decodeFromString(NotesListResponseDto.serializer(), body).items
             }
         }
+
+    override suspend fun updateNote(id: String, request: UpdateNoteRequestDto): Result<NoteDto> =
+        withContext(ioDispatcher) {
+            val bodyJson = json.encodeToString(UpdateNoteRequestDto.serializer(), request)
+            val httpUrl = "${baseUrl.trimEnd('/')}/notes".toHttpUrl().newBuilder()
+                .addPathSegment(id)
+                .build()
+            val httpRequest = Request.Builder()
+                .url(httpUrl)
+                .patch(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
+                .build()
+
+            executeJsonRequest(httpRequest) { body ->
+                json.decodeFromString(NoteDto.serializer(), body)
+            }
+        }
+
+    override suspend fun searchNotes(
+        query: String,
+        status: String?,
+        tag: String?,
+    ): Result<List<NoteDto>> = withContext(ioDispatcher) {
+        val urlBuilder = "${baseUrl.trimEnd('/')}/notes/search".toHttpUrl().newBuilder()
+            .addQueryParameter("q", query)
+        if (!status.isNullOrBlank()) {
+            urlBuilder.addQueryParameter("status", status)
+        }
+        if (!tag.isNullOrBlank()) {
+            urlBuilder.addQueryParameter("tag", tag)
+        }
+        val request = Request.Builder()
+            .url(urlBuilder.build())
+            .get()
+            .build()
+
+        executeJsonRequest(request) { body ->
+            json.decodeFromString(NotesListResponseDto.serializer(), body).items
+        }
+    }
 
     private fun <T> executeJsonRequest(
         request: Request,

@@ -6,7 +6,9 @@ import com.echobox.app.data.HealthResponse
 import com.echobox.app.feature.notes.data.CreateNoteRequestDto
 import com.echobox.app.feature.notes.data.NoteDto
 import com.echobox.app.feature.notes.data.NotesListResponseDto
+import com.echobox.app.feature.notes.data.UpdateNoteRequestDto
 import com.echobox.app.feature.notes.data.toDomain
+import com.echobox.app.feature.notes.domain.NoteStatus
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -112,6 +114,28 @@ class GuardStandardsTest {
         val idempotentDomain = idempotentDto.toDomain()
         assertEquals("550e8400-e29b-41d4-a716-446655440000", idempotentDomain.clientId)
         assertEquals(com.echobox.app.feature.notes.domain.SyncStatus.SYNCED, idempotentDomain.syncStatus)
+
+        val updateReqFile = locateFile(
+            "contracts/fixtures/note_update_request.json",
+            "../contracts/fixtures/note_update_request.json",
+            "../../contracts/fixtures/note_update_request.json",
+        )
+        val updateReq = strictJson.decodeFromString<UpdateNoteRequestDto>(updateReqFile.readText())
+        assertEquals("ARCHIVED", updateReq.status)
+        assertEquals(true, updateReq.pinned)
+        assertEquals(listOf("sqlite", "fts5"), updateReq.tags)
+
+        val searchOkFile = locateFile(
+            "contracts/fixtures/notes_search_ok.json",
+            "../contracts/fixtures/notes_search_ok.json",
+            "../../contracts/fixtures/notes_search_ok.json",
+        )
+        val searchOk = strictJson.decodeFromString<NotesListResponseDto>(searchOkFile.readText())
+        assertEquals(1, searchOk.items.size)
+        val searchDomain = searchOk.items.first().toDomain()
+        assertEquals(NoteStatus.INBOX, searchDomain.status)
+        assertTrue(searchDomain.pinned)
+        assertEquals(listOf("sqlite", "fts5"), searchDomain.tags)
     }
 
     /**

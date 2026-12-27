@@ -29,4 +29,12 @@
     <string name="capture_sync_error_prefix">Sync error: %1$s</string>
     <string name="capture_sync_summary">Last sync: pushed %1$d · failed %2$d · pulled %3$d</string>
     <string name="action_back_to_capture">Back to Capture</string>
+    <string name="capture_search_placeholder">Search notes or tags…</string>
+    <string name="capture_filter_inbox">Inbox</string>
+    <string name="capture_filter_archived">Archived</string>
+    <string name="capture_filter_all">All</string>
+    <string name="capture_action_pin">Pin</string>
+    <string name="capture_action_unpin">Unpin</string>
+    <string name="capture_action_archive">Archive</string>
+    <string name="capture_action_restore">Restore</string>
 </resources>
