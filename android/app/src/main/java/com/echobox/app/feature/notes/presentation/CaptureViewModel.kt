@@ -58,6 +58,12 @@ class CaptureViewModel(
                 }
             }
 
+            is CaptureUiIntent.TagFilterChanged -> {
+                _uiState.update { state ->
+                    state.withFilteredNotes(selectedTag = intent.tag)
+                }
+            }
+
             CaptureUiIntent.SubmitCapture -> submitCapture()
             is CaptureUiIntent.RetryNote -> retryNote(intent.noteId)
             is CaptureUiIntent.TogglePin -> togglePin(intent.note)
@@ -171,14 +177,17 @@ class CaptureViewModel(
         notes: List<Note> = this.notes,
         searchQuery: String = this.searchQuery,
         selectedStatus: NoteStatus? = this.selectedStatus,
+        selectedTag: String? = this.selectedTag,
     ): CaptureUiState = copy(
         notes = notes,
         searchQuery = searchQuery,
         selectedStatus = selectedStatus,
+        selectedTag = selectedTag,
         visibleNotes = NoteSearchFilter.filterAndSortNotes(
             notes = notes,
             query = searchQuery,
             status = selectedStatus,
+            tag = selectedTag,
         ),
     )
 

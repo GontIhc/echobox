@@ -25,6 +25,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -97,7 +98,9 @@ fun CaptureScreen(
                     OutlinedTextField(
                         value = uiState.draft,
                         onValueChange = { onIntent(CaptureUiIntent.DraftChanged(it)) },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("capture_draft_input"),
                         placeholder = {
                             Text(text = stringResource(R.string.capture_input_placeholder))
                         },
@@ -113,7 +116,9 @@ fun CaptureScreen(
                             onClick = { onIntent(CaptureUiIntent.SubmitCapture) },
                             enabled = uiState.draft.isNotBlank(),
                             shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("capture_save_button"),
                         ) {
                             Text(text = stringResource(R.string.capture_action_save))
                         }
@@ -121,6 +126,7 @@ fun CaptureScreen(
                             onClick = { onIntent(CaptureUiIntent.SyncNow) },
                             enabled = !uiState.isSyncing,
                             shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.testTag("capture_sync_button"),
                         ) {
                             if (uiState.isSyncing) {
                                 CircularProgressIndicator(
@@ -141,32 +147,65 @@ fun CaptureScreen(
             OutlinedTextField(
                 value = uiState.searchQuery,
                 onValueChange = { onIntent(CaptureUiIntent.SearchQueryChanged(it)) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("capture_search_input"),
                 singleLine = true,
                 placeholder = {
                     Text(text = stringResource(R.string.capture_search_placeholder))
                 },
+                trailingIcon = {
+                    if (uiState.searchQuery.isNotEmpty()) {
+                        TextButton(
+                            onClick = { onIntent(CaptureUiIntent.SearchQueryChanged("")) },
+                            modifier = Modifier.testTag("capture_clear_search_button"),
+                        ) {
+                            Text(text = stringResource(R.string.capture_action_clear_search))
+                        }
+                    }
+                },
             )
 
-            Row(
+            LazyRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(EchoBoxSpacing.sm),
             ) {
-                FilterChip(
-                    selected = uiState.selectedStatus == NoteStatus.INBOX,
-                    onClick = { onIntent(CaptureUiIntent.StatusFilterChanged(NoteStatus.INBOX)) },
-                    label = { Text(text = stringResource(R.string.capture_filter_inbox)) },
-                )
-                FilterChip(
-                    selected = uiState.selectedStatus == NoteStatus.ARCHIVED,
-                    onClick = { onIntent(CaptureUiIntent.StatusFilterChanged(NoteStatus.ARCHIVED)) },
-                    label = { Text(text = stringResource(R.string.capture_filter_archived)) },
-                )
-                FilterChip(
-                    selected = uiState.selectedStatus == null,
-                    onClick = { onIntent(CaptureUiIntent.StatusFilterChanged(null)) },
-                    label = { Text(text = stringResource(R.string.capture_filter_all)) },
-                )
+                item {
+                    FilterChip(
+                        selected = uiState.selectedStatus == NoteStatus.INBOX,
+                        onClick = { onIntent(CaptureUiIntent.StatusFilterChanged(NoteStatus.INBOX)) },
+                        label = { Text(text = stringResource(R.string.capture_filter_inbox)) },
+                        modifier = Modifier.testTag("capture_filter_inbox"),
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = uiState.selectedStatus == NoteStatus.ARCHIVED,
+                        onClick = { onIntent(CaptureUiIntent.StatusFilterChanged(NoteStatus.ARCHIVED)) },
+                        label = { Text(text = stringResource(R.string.capture_filter_archived)) },
+                        modifier = Modifier.testTag("capture_filter_archived"),
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = uiState.selectedStatus == null,
+                        onClick = { onIntent(CaptureUiIntent.StatusFilterChanged(null)) },
+                        label = { Text(text = stringResource(R.string.capture_filter_all)) },
+                        modifier = Modifier.testTag("capture_filter_all"),
+                    )
+                }
+                uiState.selectedTag?.let { activeTag ->
+                    item {
+                        FilterChip(
+                            selected = true,
+                            onClick = { onIntent(CaptureUiIntent.TagFilterChanged(null)) },
+                            label = {
+                                Text(text = stringResource(R.string.capture_filter_active_tag, activeTag))
+                            },
+                            modifier = Modifier.testTag("capture_active_tag_chip"),
+                        )
+                    }
+                }
             }
 
             uiState.lastSyncError?.let { errorMessage ->
@@ -187,7 +226,10 @@ fun CaptureScreen(
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(onClick = { onIntent(CaptureUiIntent.DismissError) }) {
+                        TextButton(
+                            onClick = { onIntent(CaptureUiIntent.DismissError) },
+                            modifier = Modifier.testTag("capture_dismiss_error_button"),
+                        ) {
                             Text(text = stringResource(R.string.capture_action_dismiss))
                         }
                     }
@@ -222,6 +264,7 @@ fun CaptureScreen(
                     items(items = uiState.visibleNotes, key = { it.id }) { note ->
                         NoteCard(
                             note = note,
+                            onTagClick = { tag -> onIntent(CaptureUiIntent.TagFilterChanged(tag)) },
                             onRetry = { onIntent(CaptureUiIntent.RetryNote(note.id)) },
                             onTogglePin = { onIntent(CaptureUiIntent.TogglePin(note)) },
                             onToggleArchive = { onIntent(CaptureUiIntent.ToggleArchive(note)) },
@@ -236,6 +279,7 @@ fun CaptureScreen(
 @Composable
 private fun NoteCard(
     note: Note,
+    onTagClick: (String) -> Unit,
     onRetry: () -> Unit,
     onTogglePin: () -> Unit,
     onToggleArchive: () -> Unit,
@@ -273,6 +317,7 @@ private fun NoteCard(
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(EchoBoxSpacing.xs)) {
                     items(items = note.tags, key = { it }) { tag ->
                         Surface(
+                            onClick = { onTagClick(tag) },
                             color = colors.background,
                             contentColor = colors.labelSecondary,
                             shape = MaterialTheme.shapes.small,
@@ -325,7 +370,10 @@ private fun NoteCard(
                         color = colors.onErrorContainer,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = onRetry) {
+                    TextButton(
+                        onClick = onRetry,
+                        modifier = Modifier.testTag("capture_retry_button_${note.id}"),
+                    ) {
                         Text(text = stringResource(R.string.capture_action_retry))
                     }
                 }
