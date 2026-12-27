@@ -264,7 +264,7 @@ func TestCreateNoteIdempotent(t *testing.T) {
 	if err := json.Unmarshal(rec2.Body.Bytes(), &note2); err != nil {
 		t.Fatalf("unmarshal note2: %v", err)
 	}
-	if note2 != note1 {
+	if !reflect.DeepEqual(note2, note1) {
 		t.Fatalf("replay note = %+v, want %+v", note2, note1)
 	}
 
@@ -372,5 +372,186 @@ func TestContractNotesIdempotentFixtureGuard(t *testing.T) {
 	}
 	if !reflect.DeepEqual(sortedKeys(respMap), sortedKeys(okFixtureMap)) {
 		t.Fatalf("POST /notes idempotent keys %v != note_idempotent_ok.json keys %v", sortedKeys(respMap), sortedKeys(okFixtureMap))
+	}
+}
+
+func TestPatchNoteEndpoint(t *testing.T) {
+	handler := newNotesTestHandler(t, nil)
+
+	createReq := httptest.NewRequest(http.MethodPost, "/notes", strings.NewReader(`{"content":"待归档笔记"}`))
+	createRec := httptest.NewRecorder()
+	handler.ServeHTTP(createRec, createReq)
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("seed POST /notes status = %d; body=%s", createRec.Code, createRec.Body.String())
+	}
+	var created store.Note
+	if err := json.Unmarshal(createRec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("unmarshal created note: %v", err)
+	}
+
+	patchReq := httptest.NewRequest(http.MethodPatch, "/notes/"+created.ID, strings.NewReader(`{"status":"ARCHIVED","pinned":true,"tags":["sqlite","fts5"]}`))
+	patchRec := httptest.NewRecorder()
+	handler.ServeHTTP(patchRec, patchReq)
+	if patchRec.Code != http.StatusOK {
+		t.Fatalf("PATCH /notes/%s status = %d, want 200; body=%s", created.ID, patchRec.Code, patchRec.Body.String())
+	}
+	var updated store.Note
+	if err := json.Unmarshal(patchRec.Body.Bytes(), &updated); err != nil {
+		t.Fatalf("unmarshal updated note: %v", err)
+	}
+	if updated.Status != store.NoteStatusArchived || !updated.Pinned || len(updated.Tags) != 2 {
+		t.Fatalf("unexpected updated note: %+v", updated)
+	}
+
+	missingReq := httptest.NewRequest(http.MethodPatch, "/notes/note_missing", strings.NewReader(`{"pinned":true}`))
+	missingRec := httptest.NewRecorder()
+	handler.ServeHTTP(missingRec, missingReq)
+	if missingRec.Code != http.StatusNotFound {
+		t.Fatalf("missing PATCH status = %d, want 404; body=%s", missingRec.Code, missingRec.Body.String())
+	}
+	if errEnv := decodeErrorResponse(t, missingRec); errEnv.Code != httpapi.ErrCodeNotFound {
+		t.Fatalf("error code = %q, want %q", errEnv.Code, httpapi.ErrCodeNotFound)
+	}
+
+	for _, body := range []string{`{}`, `{"status":"INVALID"}`, `{"pinned":true,"extra":1}`} {
+		badReq := httptest.NewRequest(http.MethodPatch, "/notes/"+created.ID, strings.NewReader(body))
+		badRec := httptest.NewRecorder()
+		handler.ServeHTTP(badRec, badReq)
+		if badRec.Code != http.StatusBadRequest {
+			t.Fatalf("bad PATCH (%s) status = %d, want 400; body=%s", body, badRec.Code, badRec.Body.String())
+		}
+		if errEnv := decodeErrorResponse(t, badRec); errEnv.Code != httpapi.ErrCodeInvalidArgument {
+			t.Fatalf("error code = %q, want %q", errEnv.Code, httpapi.ErrCodeInvalidArgument)
+		}
+	}
+}
+
+func TestSearchNotesEndpoint(t *testing.T) {
+	handler := newNotesTestHandler(t, nil)
+
+	seed := []string{
+		`{"content":"使用 SQLite FTS5 实现灵匣全文检索","tags":["sqlite","fts5"]}`,
+		`{"content":"普通收件箱想法","tags":["daily"]}`,
+	}
+	var firstID string
+	for i, body := range seed {
+		req := httptest.NewRequest(http.MethodPost, "/notes", strings.NewReader(body))
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("seed POST %d status = %d; body=%s", i, rec.Code, rec.Body.String())
+		}
+		if i == 0 {
+			var n store.Note
+			_ = json.Unmarshal(rec.Body.Bytes(), &n)
+			firstID = n.ID
+		}
+	}
+
+	// 空查询返回空数组
+	emptyReq := httptest.NewRequest(http.MethodGet, "/notes/search?q=", nil)
+	emptyRec := httptest.NewRecorder()
+	handler.ServeHTTP(emptyRec, emptyReq)
+	if emptyRec.Code != http.StatusOK || strings.TrimSpace(emptyRec.Body.String()) != `{"items":[]}` {
+		t.Fatalf("empty search = (%d, %s), want 200 {\"items\":[]}", emptyRec.Code, emptyRec.Body.String())
+	}
+
+	// 正常中文检索 + tag 过滤
+	hitReq := httptest.NewRequest(http.MethodGet, "/notes/search?q=%E7%81%B5%E5%8C%A3&tag=fts5&status=INBOX", nil)
+	hitRec := httptest.NewRecorder()
+	handler.ServeHTTP(hitRec, hitReq)
+	if hitRec.Code != http.StatusOK {
+		t.Fatalf("search status = %d; body=%s", hitRec.Code, hitRec.Body.String())
+	}
+	var resp httpapi.NotesListResponse
+	if err := json.Unmarshal(hitRec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal search resp: %v", err)
+	}
+	if len(resp.Items) != 1 || resp.Items[0].ID != firstID {
+		t.Fatalf("search items = %+v, want [%s]", resp.Items, firstID)
+	}
+
+	// 特殊字符不报 500
+	specialReq := httptest.NewRequest(http.MethodGet, "/notes/search?q=foo-bar*%28test%29", nil)
+	specialRec := httptest.NewRecorder()
+	handler.ServeHTTP(specialRec, specialReq)
+	if specialRec.Code != http.StatusOK {
+		t.Fatalf("special char search status = %d; body=%s", specialRec.Code, specialRec.Body.String())
+	}
+
+	// 超长查询返回 400 INVALID_ARGUMENT
+	tooLong := strings.Repeat("a", 513)
+	longReq := httptest.NewRequest(http.MethodGet, "/notes/search?q="+tooLong, nil)
+	longRec := httptest.NewRecorder()
+	handler.ServeHTTP(longRec, longReq)
+	if longRec.Code != http.StatusBadRequest {
+		t.Fatalf("long query status = %d, want 400; body=%s", longRec.Code, longRec.Body.String())
+	}
+	if errEnv := decodeErrorResponse(t, longRec); errEnv.Code != httpapi.ErrCodeInvalidArgument {
+		t.Fatalf("error code = %q, want %q", errEnv.Code, httpapi.ErrCodeInvalidArgument)
+	}
+}
+
+func TestContractSearchAndUpdateFixtureGuard(t *testing.T) {
+	openapiBytes, err := os.ReadFile(filepath.Join("..", "..", "..", "contracts", "openapi.yaml"))
+	if err != nil {
+		t.Fatalf("read openapi.yaml: %v", err)
+	}
+	openapi := string(openapiBytes)
+	for _, snippet := range []string{"/notes/search:", "/notes/{id}:", "UpdateNoteRequest:"} {
+		if !strings.Contains(openapi, snippet) {
+			t.Fatalf("openapi.yaml missing %q", snippet)
+		}
+	}
+
+	updateReqBytes, err := os.ReadFile(filepath.Join("..", "..", "..", "contracts", "fixtures", "note_update_request.json"))
+	if err != nil {
+		t.Fatalf("read note_update_request.json: %v", err)
+	}
+	searchFixtureBytes, err := os.ReadFile(filepath.Join("..", "..", "..", "contracts", "fixtures", "notes_search_ok.json"))
+	if err != nil {
+		t.Fatalf("read notes_search_ok.json: %v", err)
+	}
+	var searchFixtureMap map[string]any
+	if err := json.Unmarshal(searchFixtureBytes, &searchFixtureMap); err != nil {
+		t.Fatalf("unmarshal notes_search_ok.json: %v", err)
+	}
+	fixtureItems := searchFixtureMap["items"].([]any)
+	fixtureItemMap := fixtureItems[0].(map[string]any)
+
+	handler := newNotesTestHandler(t, nil)
+	postReq := httptest.NewRequest(http.MethodPost, "/notes", strings.NewReader(`{"content":"使用 SQLite FTS5 实现灵匣全文检索"}`))
+	postRec := httptest.NewRecorder()
+	handler.ServeHTTP(postRec, postReq)
+	var created store.Note
+	_ = json.Unmarshal(postRec.Body.Bytes(), &created)
+
+	patchReq := httptest.NewRequest(http.MethodPatch, "/notes/"+created.ID, bytes.NewReader(updateReqBytes))
+	patchRec := httptest.NewRecorder()
+	handler.ServeHTTP(patchRec, patchReq)
+	if patchRec.Code != http.StatusOK {
+		t.Fatalf("PATCH /notes/%s status = %d; body=%s", created.ID, patchRec.Code, patchRec.Body.String())
+	}
+	var patchMap map[string]any
+	_ = json.Unmarshal(patchRec.Body.Bytes(), &patchMap)
+	if !reflect.DeepEqual(sortedKeys(patchMap), sortedKeys(fixtureItemMap)) {
+		t.Fatalf("PATCH keys %v != fixture item keys %v", sortedKeys(patchMap), sortedKeys(fixtureItemMap))
+	}
+
+	searchReq := httptest.NewRequest(http.MethodGet, "/notes/search?q=FTS5", nil)
+	searchRec := httptest.NewRecorder()
+	handler.ServeHTTP(searchRec, searchReq)
+	if searchRec.Code != http.StatusOK {
+		t.Fatalf("GET /notes/search status = %d; body=%s", searchRec.Code, searchRec.Body.String())
+	}
+	var searchMap map[string]any
+	_ = json.Unmarshal(searchRec.Body.Bytes(), &searchMap)
+	respItems := searchMap["items"].([]any)
+	if len(respItems) != 1 {
+		t.Fatalf("expected 1 search hit, got %v", searchMap["items"])
+	}
+	respItemMap := respItems[0].(map[string]any)
+	if !reflect.DeepEqual(sortedKeys(respItemMap), sortedKeys(fixtureItemMap)) {
+		t.Fatalf("GET /notes/search item keys %v != fixture item keys %v", sortedKeys(respItemMap), sortedKeys(fixtureItemMap))
 	}
 }
