@@ -2,8 +2,10 @@ package store_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"sync"
@@ -420,5 +422,127 @@ func TestSQLiteStoreSearchNotesFTS5AndBoundaries(t *testing.T) {
 	close(errCh)
 	for err := range errCh {
 		t.Fatalf("concurrent write/search failed: %v", err)
+	}
+}
+
+func TestSQLiteStoreMigratesLegacyV1SchemaAndRebuildsFTS(t *testing.T) {
+	ctx := context.Background()
+	dbPath := filepath.Join(t.TempDir(), "legacy_v1.db")
+
+	legacyDB, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatalf("open legacy sqlite db: %v", err)
+	}
+	legacyDDL := `
+	CREATE TABLE notes (
+		id TEXT PRIMARY KEY,
+		content TEXT NOT NULL,
+		created_at TEXT NOT NULL,
+		updated_at TEXT NOT NULL
+	);
+	INSERT INTO notes (id, content, created_at, updated_at) VALUES
+		('legacy_1', '旧版 SQLite 灵感记录', '2026-12-01T08:00:00Z', '2026-12-01T08:00:00Z'),
+		('legacy_2', '迁移后仍需支持全文检索', '2026-12-02T08:00:00Z', '2026-12-02T08:00:00Z');
+	`
+	if _, err := legacyDB.Exec(legacyDDL); err != nil {
+		_ = legacyDB.Close()
+		t.Fatalf("seed legacy db: %v", err)
+	}
+	if err := legacyDB.Close(); err != nil {
+		t.Fatalf("close legacy db: %v", err)
+	}
+
+	migrated, err := store.OpenSQLite(dbPath, func() time.Time {
+		return time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
+	})
+	if err != nil {
+		t.Fatalf("OpenSQLite migration failed: %v", err)
+	}
+	t.Cleanup(func() { _ = migrated.Close() })
+
+	all, err := migrated.ListNotes(ctx)
+	if err != nil {
+		t.Fatalf("ListNotes after migration failed: %v", err)
+	}
+	if len(all) != 2 {
+		t.Fatalf("len(ListNotes) = %d, want 2", len(all))
+	}
+	if all[0].ID != "legacy_2" || all[0].Status != store.NoteStatusInbox || all[0].Pinned || len(all[0].Tags) != 0 {
+		t.Fatalf("unexpected migrated note defaults: %+v", all[0])
+	}
+
+	// 验证首次创建 notes_fts 时自动 rebuild 了旧数据
+	hits, err := migrated.SearchNotes(ctx, "全文检索", store.NoteFilter{})
+	if err != nil {
+		t.Fatalf("SearchNotes after migration failed: %v", err)
+	}
+	if len(hits) != 1 || hits[0].ID != "legacy_2" {
+		t.Fatalf("SearchNotes after migration = %+v, want [legacy_2]", hits)
+	}
+
+	pinned := true
+	updated, err := migrated.UpdateNote(ctx, "legacy_1", store.NoteUpdate{Pinned: &pinned})
+	if err != nil {
+		t.Fatalf("UpdateNote migrated row failed: %v", err)
+	}
+	if !updated.Pinned {
+		t.Fatalf("expected legacy_1 pinned=true")
+	}
+}
+
+func TestSQLiteStoreCombinedFilters(t *testing.T) {
+	ctx := context.Background()
+	ticks := []time.Time{
+		time.Date(2026, 12, 8, 8, 0, 0, 0, time.UTC),
+		time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC),
+		time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC),
+	}
+	idx := 0
+	s, err := store.OpenSQLite(":memory:", func() time.Time {
+		ts := ticks[idx]
+		if idx+1 < len(ticks) {
+			idx++
+		}
+		return ts
+	})
+	if err != nil {
+		t.Fatalf("OpenSQLite failed: %v", err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+
+	n1, _, _ := s.CreateNoteIdempotentWithTags(ctx, "SQLite 置顶收件箱", "", []string{"sqlite"})
+	n2, _, _ := s.CreateNoteIdempotentWithTags(ctx, "SQLite 普通收件箱", "", []string{"sqlite"})
+	n3, _, _ := s.CreateNoteIdempotentWithTags(ctx, "SQLite 置顶归档", "", []string{"sqlite"})
+
+	pinned := true
+	archived := store.NoteStatusArchived
+	if _, err := s.UpdateNote(ctx, n1.ID, store.NoteUpdate{Pinned: &pinned}); err != nil {
+		t.Fatalf("pin n1: %v", err)
+	}
+	if _, err := s.UpdateNote(ctx, n3.ID, store.NoteUpdate{Pinned: &pinned, Status: &archived}); err != nil {
+		t.Fatalf("pin+archive n3: %v", err)
+	}
+	_ = n2
+
+	filter := store.NoteFilter{
+		Status:       store.NoteStatusInbox,
+		Tag:          "sqlite",
+		Pinned:       &pinned,
+		UpdatedAfter: time.Date(2026, 12, 8, 8, 30, 0, 0, time.UTC),
+	}
+	listed, err := s.ListNotesFiltered(ctx, filter)
+	if err != nil {
+		t.Fatalf("ListNotesFiltered failed: %v", err)
+	}
+	if len(listed) != 1 || listed[0].ID != n1.ID {
+		t.Fatalf("ListNotesFiltered = %+v, want [%s]", listed, n1.ID)
+	}
+
+	searched, err := s.SearchNotes(ctx, "SQLite", filter)
+	if err != nil {
+		t.Fatalf("SearchNotes combined filter failed: %v", err)
+	}
+	if len(searched) != 1 || searched[0].ID != n1.ID {
+		t.Fatalf("SearchNotes combined filter = %+v, want [%s]", searched, n1.ID)
 	}
 }

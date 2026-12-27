@@ -555,3 +555,63 @@ func TestContractSearchAndUpdateFixtureGuard(t *testing.T) {
 		t.Fatalf("GET /notes/search item keys %v != fixture item keys %v", sortedKeys(respItemMap), sortedKeys(fixtureItemMap))
 	}
 }
+
+func TestListAndSearchNotesCombinedQueryParams(t *testing.T) {
+	handler := newNotesTestHandler(t, nil)
+
+	post := func(body string) store.Note {
+		req := httptest.NewRequest(http.MethodPost, "/notes", strings.NewReader(body))
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("seed POST status = %d; body=%s", rec.Code, rec.Body.String())
+		}
+		var n store.Note
+		_ = json.Unmarshal(rec.Body.Bytes(), &n)
+		return n
+	}
+
+	n1 := post(`{"content":"SQLite 置顶收件箱","tags":["sqlite"]}`)
+	_ = post(`{"content":"SQLite 未置顶收件箱","tags":["sqlite"]}`)
+
+	patchReq := httptest.NewRequest(http.MethodPatch, "/notes/"+n1.ID, strings.NewReader(`{"pinned":true}`))
+	patchRec := httptest.NewRecorder()
+	handler.ServeHTTP(patchRec, patchReq)
+	if patchRec.Code != http.StatusOK {
+		t.Fatalf("PATCH pin status = %d; body=%s", patchRec.Code, patchRec.Body.String())
+	}
+
+	listReq := httptest.NewRequest(http.MethodGet, "/notes?status=INBOX&pinned=true&tag=sqlite", nil)
+	listRec := httptest.NewRecorder()
+	handler.ServeHTTP(listRec, listReq)
+	if listRec.Code != http.StatusOK {
+		t.Fatalf("combined GET /notes status = %d; body=%s", listRec.Code, listRec.Body.String())
+	}
+	var listResp httpapi.NotesListResponse
+	_ = json.Unmarshal(listRec.Body.Bytes(), &listResp)
+	if len(listResp.Items) != 1 || listResp.Items[0].ID != n1.ID {
+		t.Fatalf("combined GET /notes = %+v, want [%s]", listResp.Items, n1.ID)
+	}
+
+	searchReq := httptest.NewRequest(http.MethodGet, "/notes/search?q=SQLite&pinned=true", nil)
+	searchRec := httptest.NewRecorder()
+	handler.ServeHTTP(searchRec, searchReq)
+	if searchRec.Code != http.StatusOK {
+		t.Fatalf("combined GET /notes/search status = %d; body=%s", searchRec.Code, searchRec.Body.String())
+	}
+	var searchResp httpapi.NotesListResponse
+	_ = json.Unmarshal(searchRec.Body.Bytes(), &searchResp)
+	if len(searchResp.Items) != 1 || searchResp.Items[0].ID != n1.ID {
+		t.Fatalf("combined GET /notes/search = %+v, want [%s]", searchResp.Items, n1.ID)
+	}
+
+	badReq := httptest.NewRequest(http.MethodGet, "/notes?pinned=maybe", nil)
+	badRec := httptest.NewRecorder()
+	handler.ServeHTTP(badRec, badReq)
+	if badRec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid pinned status = %d, want 400; body=%s", badRec.Code, badRec.Body.String())
+	}
+	if errEnv := decodeErrorResponse(t, badRec); errEnv.Code != httpapi.ErrCodeInvalidArgument {
+		t.Fatalf("error code = %q, want %q", errEnv.Code, httpapi.ErrCodeInvalidArgument)
+	}
+}
