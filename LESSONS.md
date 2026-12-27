@@ -46,3 +46,16 @@
 - **现象**：直接执行 `go get modernc.org/sqlite` 拉取了 `v1.64.0`，该版本在 `go.mod` 中声明 `go 1.26.0`，自动将 `backend/go.mod` 从 `go 1.24` 升级为 `go 1.26.0` 并触发本地工具链自动下载 `go1.26.11`，与 `.github/workflows/ci.yml` 锁定的 `go-version: "1.24"` 冲突。
 - **根因**：`go get` 默认解析最新 release（`v1.64.0`），未预先检查上游 `.mod` 的最低 Go 版本要求与 CI `go-version` 基线是否一致。
 - **对策 / 守卫落点**：检索上游各版本 `.mod` 后改锁兼容 Go 1.24 的 `modernc.org/sqlite v1.44.3`，并用 `GOTOOLCHAIN=local` 校验 `backend/go.mod` 保持 `go 1.24.0`；后续在 Go 侧引入新依赖前先确认其 `go` 指令版本不高于 CI 基线。
+
+### [2026-12-27] L1 Day 8–10 多 Worktree 并发与变异验证演练（M1–M3 均转红）
+
+- **状态**：`[ENFORCED]`
+- **出现次数**：1（阶段工程演练固化）
+- **子系统**：`backend` / `android` / `docs`
+- **现象**：在独立临时 detached `git worktree` 中顺序执行 3 处故意破坏（Mutation Check），主工作区保持只读：
+  - **M1（移除 `client_id` 幂等回查与冲突重放）**：`TestSQLiteStoreCreateNoteIdempotent` 报错 `UNIQUE constraint failed: notes.client_id (2067)`；`TestCreateNoteIdempotent` 报错 `status = 500, want 200`。
+  - **M2（移除 FTS5 `buildFTSQuery` 双引号转义）**：`TestSQLiteStoreSearchNotesFTS5AndBoundaries` 报错 `SQL logic error: no such column: tag (1)`；`TestSearchNotesEndpoint` 报错 `special char search status = 500`。
+  - **M3（移除 `withJSONErrorEnvelope` 中间件）**：`TestErrorEnvelopeOnNotFoundAndMethodNotAllowed` 全部 3 个子用例报错 `Content-Type = "text/plain; charset=utf-8", want application/json`。
+  - 同时完成双 `git worktree` 并发演练（`feat/backend-search-tuning` 与 `feat/android-compose-ui-tests` 并行开发、合入并清理）。
+- **根因**：无假绿灯缺陷；此外在编写 `CaptureScreenUiTest` 时提前发现 Robolectric 在 Linux CI 默认英文 locale 下加载 `values-en/strings.xml`，若硬编码中文 `"待同步"` 会导致 CI 误报失败。
+- **对策 / 守卫落点**：Compose UI Test 统一通过 `ApplicationProvider.getApplicationContext<Context>().getString(R.string.*)` 或 `Modifier.testTag(...)` 定位断言，避免受 CI locale 影响；L2/L3 继续在临时 worktree 中执行关键状态机变异验证。

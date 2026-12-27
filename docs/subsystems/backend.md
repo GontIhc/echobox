@@ -4,7 +4,7 @@
 
 `backend/` 承担 EchoBox 的核心持久化存储、全文检索、API 服务以及后续的轻量 LLM Gateway。
 
-## 当前状态（L1 Day 6–7 已完成）
+## 当前状态（L1 Day 8–10 已完成）
 
 - **语言与模块**：Go `1.24.0`（与 CI Go 1.24 基线对齐），模块路径 `github.com/GontIhc/echobox/backend`，纯 Go SQLite 驱动锁定为 `modernc.org/sqlite v1.44.3`（零 CGO，内置 FTS5 与 `json_each`）。
 - **入口**：`cmd/echobox-server/main.go`
@@ -25,12 +25,10 @@
   - `PATCH /notes/{id}`：更新 `status`/`pinned`/`tags`（不存在返回 `404 NOT_FOUND`）。
 - **发布流水线**：[.github/workflows/release.yml](../../.github/workflows/release.yml) 在推送 `v*` Tag 时自动执行 `go vet` / `go test -race` 并交叉编译 5 平台 `CGO_ENABLED=0` 静态二进制。
 - **测试体系**：
-  - [internal/store/sqlite_test.go](../../backend/internal/store/sqlite_test.go)：覆盖 CRUD、幂等并发、`updated_after`、状态/置顶/标签更新、FTS5 触发器同步、中文/特殊字符/20KB 长文本/513 字符边界与 12 写 6 读 `-race` 并发。
-  - [internal/httpapi/server_test.go](../../backend/internal/httpapi/server_test.go)、[internal/httpapi/notes_test.go](../../backend/internal/httpapi/notes_test.go) 与 [internal/httpapi/errors_test.go](../../backend/internal/httpapi/errors_test.go)：覆盖全部路由与共享契约守卫（含 `TestContractSearchAndUpdateFixtureGuard`）。
+  - [internal/store/sqlite_test.go](../../backend/internal/store/sqlite_test.go)：覆盖 CRUD、幂等并发、`updated_after`、状态/置顶/标签更新、旧版 v1 SQLite 迁移与 FTS5 重建、组合过滤、FTS5 触发器同步、中文/特殊字符/20KB 长文本/513 字符边界与 12 写 6 读 `-race` 并发。
+  - [internal/httpapi/server_test.go](../../backend/internal/httpapi/server_test.go)、[internal/httpapi/notes_test.go](../../backend/internal/httpapi/notes_test.go) 与 [internal/httpapi/errors_test.go](../../backend/internal/httpapi/errors_test.go)：覆盖全部路由、组合查询参数、共享契约守卫（含 `TestContractSearchAndUpdateFixtureGuard`），并已通过 M1–M3 隔离 worktree 变异验证。
   - 提交前统一执行 `go vet ./...` 与 `go test -race -v ./...`。
 
-## 演进规划（L1 Day 8+ -> L3）
-
-- **L1 Day 8–10**：多 `git worktree` 并发演练与首次独立 Review Agent 变异验证。
+## 演进规划（L2 -> L3）
 - **L2**：新增 `internal/llm/` 轻量网关，封装 OpenAI 兼容 `/v1/chat/completions`、SSE 流式透传与 Tool Calling（检索本地笔记并引用回溯）。
 - **L3**：接入后端静态二进制体积阈值守卫、核心同步/检索变异测试演练、Docker / Systemd 自托管说明与完整发布演练（详见 [ROADMAP.md](../../ROADMAP.md)）。

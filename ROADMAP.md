@@ -44,9 +44,9 @@
 
 ### Day 8–10：UI 测试深化与多 Worktree 并发演练
 
-- [ ] Android 引入 Robolectric + Compose UI Test，覆盖离线录入、列表过滤与错误重试交互
-- [ ] 演练多 `git worktree` 并发开发（后端搜索优化与前端筛选 UI 独立 worktree 并行推进）
-- [ ] 首次执行独立 Review Agent 变异验证（Mutation Check），检验测试有效性并更新 `LESSONS.md`
+- [x] Android 引入 Robolectric + Compose UI Test，覆盖离线录入、列表过滤与错误重试交互
+- [x] 演练多 `git worktree` 并发开发（后端搜索优化与前端筛选 UI 独立 worktree 并行推进）
+- [x] 首次执行独立 Review Agent 变异验证（Mutation Check），检验测试有效性并更新 `LESSONS.md`
 
 ---
 
