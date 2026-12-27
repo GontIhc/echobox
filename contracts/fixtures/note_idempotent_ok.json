@@ -2,6 +2,9 @@
   "id": "note_01",
   "client_id": "550e8400-e29b-41d4-a716-446655440000",
   "content": "离线捕捉后通过 client_id 幂等同步",
+  "status": "INBOX",
+  "pinned": false,
+  "tags": [],
   "created_at": "2026-12-08T08:00:00Z",
   "updated_at": "2026-12-08T08:00:00Z"
 }

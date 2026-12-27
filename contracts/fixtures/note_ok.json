@@ -1,6 +1,9 @@
 {
   "id": "note_01",
   "content": "用 SQLite 和 Room 搭好 EchoBox 持久化地基",
+  "status": "INBOX",
+  "pinned": false,
+  "tags": [],
   "created_at": "2026-12-08T08:00:00Z",
   "updated_at": "2026-12-08T08:00:00Z"
 }

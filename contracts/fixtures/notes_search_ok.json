@@ -1,0 +1,13 @@
+{
+  "items": [
+    {
+      "id": "note_01",
+      "content": "使用 SQLite FTS5 实现灵匣全文检索",
+      "status": "INBOX",
+      "pinned": true,
+      "tags": ["sqlite", "fts5"],
+      "created_at": "2026-12-08T08:00:00Z",
+      "updated_at": "2026-12-08T08:10:00Z"
+    }
+  ]
+}

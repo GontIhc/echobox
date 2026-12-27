@@ -65,6 +65,9 @@ paths:
                     id: note_01
                     client_id: 550e8400-e29b-41d4-a716-446655440000
                     content: 离线捕捉后通过 client_id 幂等同步
+                    status: INBOX
+                    pinned: false
+                    tags: []
                     created_at: "2026-12-08T08:00:00Z"
                     updated_at: "2026-12-08T08:00:00Z"
         "201":
@@ -78,6 +81,9 @@ paths:
                   value:
                     id: note_01
                     content: 用 SQLite 和 Room 搭好 EchoBox 持久化地基
+                    status: INBOX
+                    pinned: false
+                    tags: []
                     created_at: "2026-12-08T08:00:00Z"
                     updated_at: "2026-12-08T08:00:00Z"
         "400":
@@ -113,7 +119,7 @@ paths:
     get:
       summary: 获取灵感笔记列表
       operationId: listNotes
-      description: 按创建时间倒序（最新在前）返回灵感笔记列表；支持通过 updated_after 增量拉取。
+      description: 按置顶优先、创建时间倒序返回灵感笔记列表；支持 updated_after 增量拉取与 status/tag/pinned 过滤。
       parameters:
         - name: updated_after
           in: query
@@ -122,9 +128,26 @@ paths:
           schema:
             type: string
             format: date-time
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/NoteStatus"
+        - name: tag
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 32
+        - name: pinned
+          in: query
+          required: false
+          schema:
+            type: boolean
       responses:
         "400":
-          description: 查询参数不合法（如 updated_after 不是有效 RFC3339 时间戳）
+          description: 查询参数不合法（如 updated_after/status/pinned 格式无效）
           content:
             application/json:
               schema:
@@ -141,12 +164,140 @@ paths:
                     items:
                       - id: note_02
                         content: 给前后端单测接上同一份契约样本
+                        status: INBOX
+                        pinned: false
+                        tags: []
                         created_at: "2026-12-08T08:05:00Z"
                         updated_at: "2026-12-08T08:05:00Z"
                       - id: note_01
                         content: 用 SQLite 和 Room 搭好 EchoBox 持久化地基
+                        status: INBOX
+                        pinned: false
+                        tags: []
                         created_at: "2026-12-08T08:00:00Z"
                         updated_at: "2026-12-08T08:00:00Z"
+        "405":
+          description: 请求方法不被允许
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: 服务内部错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: 存储服务不可用
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /notes/search:
+    get:
+      summary: 全文检索灵感笔记（SQLite FTS5）
+      operationId: searchNotes
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: 检索关键词；为空或纯空白时返回空数组，最长 512 个字符。
+          schema:
+            type: string
+            maxLength: 512
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/NoteStatus"
+        - name: tag
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 32
+        - name: pinned
+          in: query
+          required: false
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: 检索成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotesListResponse"
+        "400":
+          description: 检索参数不合法（如 q 超过长度限制）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "405":
+          description: 请求方法不被允许
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: 服务内部错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: 存储服务不可用
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /notes/{id}:
+    patch:
+      summary: 更新灵感笔记状态、置顶或标签
+      operationId: updateNote
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateNoteRequest"
+            examples:
+              archive_and_tag:
+                value:
+                  status: ARCHIVED
+                  pinned: true
+                  tags:
+                    - sqlite
+                    - fts5
+      responses:
+        "200":
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Note"
+        "400":
+          description: 请求参数不合法
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: 灵感笔记不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "405":
           description: 请求方法不被允许
           content:
@@ -189,6 +340,11 @@ components:
         timestamp:
           type: string
           format: date-time
+    NoteStatus:
+      type: string
+      enum:
+        - INBOX
+        - ARCHIVED
     CreateNoteRequest:
       type: object
       additionalProperties: false
@@ -203,12 +359,37 @@ components:
           minLength: 1
           maxLength: 128
           description: 可选的客户端幂等键（建议 UUID），重复提交相同 client_id 返回既有笔记。
+        tags:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            minLength: 1
+            maxLength: 32
+    UpdateNoteRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        status:
+          $ref: "#/components/schemas/NoteStatus"
+        pinned:
+          type: boolean
+        tags:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            minLength: 1
+            maxLength: 32
     Note:
       type: object
       additionalProperties: false
       required:
         - id
         - content
+        - status
+        - pinned
+        - tags
         - created_at
         - updated_at
       properties:
@@ -222,6 +403,17 @@ components:
         content:
           type: string
           minLength: 1
+        status:
+          $ref: "#/components/schemas/NoteStatus"
+        pinned:
+          type: boolean
+        tags:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            minLength: 1
+            maxLength: 32
         created_at:
           type: string
           format: date-time
