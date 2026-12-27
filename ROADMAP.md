@@ -38,9 +38,9 @@
 
 ### Day 6–7：SQLite FTS5 全文检索与标签归档
 
-- [ ] Go SQLite 启用 FTS5 虚拟表及触发器同步，提供 `GET /notes/search?q=...`
-- [ ] 支持灵感状态流转：收件箱（Inbox） -> 已归档（Archived） / 置顶（Pinned）与标签管理
-- [ ] 双端补齐检索边界用例（空查询、特殊字符、超长文本、并发写入 `-race` 测试）
+- [x] Go SQLite 启用 FTS5 虚拟表及触发器同步，提供 `GET /notes/search?q=...`
+- [x] 支持灵感状态流转：收件箱（Inbox） -> 已归档（Archived） / 置顶（Pinned）与标签管理
+- [x] 双端补齐检索边界用例（空查询、特殊字符、超长文本、并发写入 `-race` 测试）
 
 ### Day 8–10：UI 测试深化与多 Worktree 并发演练
 

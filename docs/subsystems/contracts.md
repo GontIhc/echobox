@@ -4,23 +4,26 @@
 
 `contracts/` 是 Go 后端与移动端（当前 Android 及未来 iOS）之间唯一的 API 数据结构、状态流转与视觉 Design Tokens 单一事实源，用于从源头消灭联调及跨端复刻时的字段拼写、类型、空值与视觉样式歧义。
 
-## 当前状态（L1 Day 4–5 已完成）
+## 当前状态（L1 Day 6–7 已完成）
 
 - **目录结构**：
   - [contracts/openapi.yaml](../../contracts/openapi.yaml)：OpenAPI 3.1.0 规范定义。
-  - [contracts/fixtures/](../../contracts/fixtures/)：前后端单测直接引用的共享测试样本（当前含 `health_ok.json`、`note_create_request.json`、`note_create_idempotent_request.json`、`note_ok.json`、`note_idempotent_ok.json`、`notes_list_ok.json`、`error_bad_request.json`；`.sse` 流式样本规划于 L2）。
+  - [contracts/fixtures/](../../contracts/fixtures/)：前后端单测直接引用的共享测试样本（当前含 `health_ok.json`、`note_create_request.json`、`note_create_idempotent_request.json`、`note_update_request.json`、`note_ok.json`、`note_idempotent_ok.json`、`notes_list_ok.json`、`notes_search_ok.json`、`error_bad_request.json`；`.sse` 流式样本规划于 L2）。
   - [contracts/client/design-tokens.json](../../contracts/client/design-tokens.json)：采用 W3C DTCG（Design Tokens Community Group）标准格式的跨端视觉规范（Apple HIG 语义色板 Light/Dark、间距、圆角、字体阶梯），兼容 Style Dictionary 生成未来 iOS Swift 代码。
 - **已落盘契约清单**：
   - `GET /health` -> `HealthResponse`（错误响应引用 `ErrorResponse`：`405`/`500`）
     - Fixture：[contracts/fixtures/health_ok.json](../../contracts/fixtures/health_ok.json)
     - 必填字段：`status`（`"ok"`）、`service`（`minLength: 1`）、`version`（`minLength: 1`）、`timestamp`（RFC3339 date-time），且 `additionalProperties: false`（Android 侧配置 `ignoreUnknownKeys = false`）。
-  - `POST /notes` / `GET /notes` -> `CreateNoteRequest`、`Note`、`NotesListResponse`（错误响应引用 `ErrorResponse`：`400`/`405`/`500`/`503`）
-    - Fixtures：[note_create_request.json](../../contracts/fixtures/note_create_request.json)、[note_create_idempotent_request.json](../../contracts/fixtures/note_create_idempotent_request.json)、[note_ok.json](../../contracts/fixtures/note_ok.json)、[note_idempotent_ok.json](../../contracts/fixtures/note_idempotent_ok.json)、[notes_list_ok.json](../../contracts/fixtures/notes_list_ok.json)
-    - `CreateNoteRequest`：必填 `content`（`minLength: 1`），可选 `client_id`（`1..128` 字符幂等键），`additionalProperties: false`。
+  - `POST /notes` / `GET /notes` / `GET /notes/search` / `PATCH /notes/{id}` -> `CreateNoteRequest`、`UpdateNoteRequest`、`Note`、`NoteStatus`、`NotesListResponse`
+    - Fixtures：[note_create_request.json](../../contracts/fixtures/note_create_request.json)、[note_create_idempotent_request.json](../../contracts/fixtures/note_create_idempotent_request.json)、[note_update_request.json](../../contracts/fixtures/note_update_request.json)、[note_ok.json](../../contracts/fixtures/note_ok.json)、[note_idempotent_ok.json](../../contracts/fixtures/note_idempotent_ok.json)、[notes_list_ok.json](../../contracts/fixtures/notes_list_ok.json)、[notes_search_ok.json](../../contracts/fixtures/notes_search_ok.json)
+    - `CreateNoteRequest`：必填 `content`（`minLength: 1`），可选 `client_id`（`1..128`）、`tags`（最多 20 项，每项 `1..32` 字符），`additionalProperties: false`。
+    - `UpdateNoteRequest`：可选 `status`（`INBOX`/`ARCHIVED`）、`pinned`（boolean）、`tags`，`additionalProperties: false`。
     - `POST /notes` 响应：新建返回 `201 Created`，相同 `client_id` 幂等重放返回 `200 OK` 与既有 `Note`。
-    - `GET /notes` 查询参数：可选 `updated_after`（RFC3339 date-time，按 UTC 过滤 `updated_at > updated_after`），非法格式返回 `400 ErrorResponse`。
-    - `Note`：必填 `id`（`minLength: 1`）、`content`（`minLength: 1`）、`created_at`（date-time）、`updated_at`（date-time），可选 `client_id`（`1..128`），`additionalProperties: false`。
-    - `NotesListResponse`：必填 `items`（`Note[]`），按创建时间倒序（最新在前），`additionalProperties: false`。
+    - `GET /notes` 查询参数：可选 `updated_after`、`status`、`tag`、`pinned`，非法格式返回 `400 ErrorResponse`。
+    - `GET /notes/search` 查询参数：可选 `q`（最长 512 字符）、`status`、`tag`、`pinned`，空查询返回 `{"items":[]}`。
+    - `PATCH /notes/{id}`：局部更新状态、置顶或标签；不存在返回 `404 ErrorResponse`。
+    - `Note`：必填 `id`、`content`、`status`、`pinned`、`tags`、`created_at`、`updated_at`，可选 `client_id`，`additionalProperties: false`。
+    - `NotesListResponse`：必填 `items`（`Note[]`），按置顶优先、创建时间倒序，且 `additionalProperties: false`。
   - 统一错误信封 -> `ErrorResponse`
     - Fixture：[error_bad_request.json](../../contracts/fixtures/error_bad_request.json)
     - 必填字段：`code`（`minLength: 1`）、`message`（`minLength: 1`）、`request_id`（`minLength: 1`），`additionalProperties: false`。

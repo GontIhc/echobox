@@ -1,7 +1,7 @@
 # Feature Spec 02: Capture（极速捕捉流与离线 Outbox 同步）
 
-- **状态**：已实现（L1 Day 4–5）
-- **关联契约**：[contracts/openapi.yaml](../../../contracts/openapi.yaml)（`POST /notes` 幂等 `client_id`、`GET /notes?updated_after=...`）、[note_create_idempotent_request.json](../../../contracts/fixtures/note_create_idempotent_request.json)、[note_idempotent_ok.json](../../../contracts/fixtures/note_idempotent_ok.json)
+- **状态**：已实现（L1 Day 4–7）
+- **关联契约**：[contracts/openapi.yaml](../../../contracts/openapi.yaml)（`POST /notes`、`GET /notes`、`GET /notes/search`、`PATCH /notes/{id}`）、[note_create_idempotent_request.json](../../../contracts/fixtures/note_create_idempotent_request.json)、[note_idempotent_ok.json](../../../contracts/fixtures/note_idempotent_ok.json)、[note_update_request.json](../../../contracts/fixtures/note_update_request.json)、[notes_search_ok.json](../../../contracts/fixtures/notes_search_ok.json)
 - **关联视觉 Token**：[contracts/client/design-tokens.json](../../../contracts/client/design-tokens.json)
 - **Android 参考实现**：
   - `domain/`：[Note.kt](../../../android/app/src/main/java/com/echobox/app/feature/notes/domain/Note.kt)、[SyncStatus.kt](../../../android/app/src/main/java/com/echobox/app/feature/notes/domain/SyncStatus.kt)、[NotesRepository.kt](../../../android/app/src/main/java/com/echobox/app/feature/notes/domain/NotesRepository.kt)
