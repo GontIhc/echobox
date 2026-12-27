@@ -11,6 +11,7 @@ data class CaptureUiState(
     val draft: String = "",
     val searchQuery: String = "",
     val selectedStatus: NoteStatus? = NoteStatus.INBOX,
+    val selectedTag: String? = null,
     val notes: List<Note> = emptyList(),
     val visibleNotes: List<Note> = emptyList(),
     val isSyncing: Boolean = false,
@@ -25,6 +26,7 @@ sealed interface CaptureUiIntent {
     data class DraftChanged(val text: String) : CaptureUiIntent
     data class SearchQueryChanged(val query: String) : CaptureUiIntent
     data class StatusFilterChanged(val status: NoteStatus?) : CaptureUiIntent
+    data class TagFilterChanged(val tag: String?) : CaptureUiIntent
     data object SubmitCapture : CaptureUiIntent
     data class RetryNote(val noteId: String) : CaptureUiIntent
     data class TogglePin(val note: Note) : CaptureUiIntent

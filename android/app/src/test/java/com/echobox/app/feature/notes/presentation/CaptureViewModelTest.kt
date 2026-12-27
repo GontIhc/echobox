@@ -108,6 +108,11 @@ class CaptureViewModelTest {
 
         viewModel.onIntent(CaptureUiIntent.StatusFilterChanged(NoteStatus.ARCHIVED))
         assertEquals(1, viewModel.uiState.value.visibleNotes.size)
+
+        viewModel.onIntent(CaptureUiIntent.TagFilterChanged("missing"))
+        assertEquals(0, viewModel.uiState.value.visibleNotes.size)
+        viewModel.onIntent(CaptureUiIntent.TagFilterChanged(null))
+        assertEquals(1, viewModel.uiState.value.visibleNotes.size)
     }
 
     private class FakeNotesRepository(

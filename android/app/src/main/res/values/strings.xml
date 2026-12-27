@@ -37,4 +37,6 @@
     <string name="capture_action_unpin">取消置顶</string>
     <string name="capture_action_archive">归档</string>
     <string name="capture_action_restore">移回收件箱</string>
+    <string name="capture_action_clear_search">清除</string>
+    <string name="capture_filter_active_tag">#%1$s ×</string>
 </resources>
